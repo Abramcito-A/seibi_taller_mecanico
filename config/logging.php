@@ -65,6 +65,15 @@ return [
             'replace_placeholders' => true,
         ],
 
+        // Bitácora de seguridad: inicios de sesión, fallos, MFA, recuperación de contraseña y cierre de sesiones.
+        'security' => [
+            'driver' => 'daily',
+            'path' => storage_path('logs/security.log'),
+            'level' => 'info',
+            'max_files' => env('LOG_SECURITY_DAYS', 90),
+            'replace_placeholders' => true,
+        ],
+
         'daily' => [
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),

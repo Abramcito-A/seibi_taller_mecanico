@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\Auth\SecurityAuditLog;
 use App\Services\Mail\MailDeliveryGuard;
 use App\Services\Sms\BrevoSmsSender;
 use App\Services\Sms\LogSmsSender;
@@ -9,6 +10,9 @@ use App\Services\Sms\SmsSender;
 use App\Services\Voice\LogVoiceCaller;
 use App\Services\Voice\TwilioVoiceCaller;
 use App\Services\Voice\VoiceCaller;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Events\MessageSending;
@@ -75,6 +79,14 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('two-factor', fn (Request $request): Limit => Limit::perMinute(10)->by('two-factor:'.$request->ip()));
 
         RateLimiter::for('portal-fotos', fn (Request $request): Limit => Limit::perMinute(120)->by('portal-fotos:'.$request->ip()));
+
+        // Bitácora de seguridad: entradas, salidas y restablecimientos de contraseña del personal.
+        Event::listen(Login::class, fn (Login $event) => $this->app->make(SecurityAuditLog::class)
+            ->record('Inicio de sesión completado', ['usuario' => $event->user->getAuthIdentifier()]));
+        Event::listen(Logout::class, fn (Logout $event) => $this->app->make(SecurityAuditLog::class)
+            ->record('Cierre de sesión', ['usuario' => $event->user?->getAuthIdentifier()]));
+        Event::listen(PasswordReset::class, fn (PasswordReset $event) => $this->app->make(SecurityAuditLog::class)
+            ->record('Contraseña restablecida; se cerraron sus sesiones', ['usuario' => $event->user->getAuthIdentifier()], 'notice'));
 
         // Desarrollo local con SMTP real: ningún correo (de cotizaciones o de cualquier otra parte del sistema) sale hacia
         // una dirección distinta de SEIBI_TEST_RECIPIENT. Devolver false cancela el envío; Mail::send() devuelve null.

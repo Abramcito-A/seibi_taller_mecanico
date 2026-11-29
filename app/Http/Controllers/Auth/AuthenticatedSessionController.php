@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Auth\Concerns\RedirectsToIntendedPath;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Auth\SecurityAuditLog;
 use App\Services\Auth\TwoFactorService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,7 +22,7 @@ class AuthenticatedSessionController extends Controller
 
     private const DECAY_SECONDS = 60;
 
-    public function __construct(private TwoFactorService $twoFactor) {}
+    public function __construct(private TwoFactorService $twoFactor, private SecurityAuditLog $audit) {}
 
     public function create(): View
     {
@@ -44,6 +45,7 @@ class AuthenticatedSessionController extends Controller
 
         if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS)) {
             $seconds = RateLimiter::availableIn($key);
+            $this->audit->record('Inicio de sesión bloqueado por exceso de intentos', ['correo' => $email], 'warning');
 
             return back()
                 ->withErrors(['login' => "Demasiados intentos. Espera {$seconds} segundos antes de intentarlo de nuevo."])
@@ -54,6 +56,7 @@ class AuthenticatedSessionController extends Controller
 
         if (! Auth::validate($credentials)) {
             RateLimiter::hit($key, self::DECAY_SECONDS);
+            $this->audit->record('Inicio de sesión rechazado: correo o contraseña no válidos', ['correo' => $email], 'warning');
 
             return back()
                 ->withErrors(['login' => 'El correo o la contraseña no son válidos.'])
@@ -77,6 +80,7 @@ class AuthenticatedSessionController extends Controller
         $request->session()->put(TwoFactorChallengeController::PENDING_SINCE_KEY, now()->getTimestamp());
         $this->twoFactor->send($user, TwoFactorService::CHANNEL_EMAIL);
         $request->session()->put(TwoFactorChallengeController::CHANNEL_KEY, TwoFactorService::CHANNEL_EMAIL);
+        $this->audit->record('Contraseña correcta; se envió el código de verificación', ['usuario' => $user->getKey()]);
 
         return redirect()->route('login.two-factor');
     }

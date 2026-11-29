@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\Concerns\RedirectsToIntendedPath;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\Auth\OneTimeCodeService;
+use App\Services\Auth\SecurityAuditLog;
 use App\Services\Auth\TwoFactorService;
 use App\Services\Sms\SmsDeliveryException;
 use Illuminate\Http\RedirectResponse;
@@ -29,7 +30,7 @@ class TwoFactorChallengeController extends Controller
 
     public const CHANNEL_KEY = 'two_factor.channel';
 
-    public function __construct(private TwoFactorService $twoFactor) {}
+    public function __construct(private TwoFactorService $twoFactor, private SecurityAuditLog $audit) {}
 
     public function create(Request $request): View|RedirectResponse
     {
@@ -63,6 +64,8 @@ class TwoFactorChallengeController extends Controller
         $result = $this->twoFactor->verify($user, $validated['codigo']);
 
         if ($result !== OneTimeCodeService::VERIFIED) {
+            $this->audit->record('Código de verificación rechazado', ['usuario' => $user->getKey(), 'motivo' => $result], 'warning');
+
             return back()->withErrors(['codigo' => $result === OneTimeCodeService::INVALID
                 ? 'El código no es correcto. Revísalo e inténtalo de nuevo.'
                 : 'El código venció o se agotaron los intentos. Pide uno nuevo.']);

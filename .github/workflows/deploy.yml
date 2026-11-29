@@ -1,0 +1,98 @@
+# Despliegue continuo al VPS de Hetzner. Se publica una versión al crear un tag semántico (v1.2.3) o manualmente desde
+# la pestaña Actions. Primero corre la CI completa; si pasa, se arma el paquete (vendor sin dependencias de desarrollo
+# y frontend compilado), se sube por SSH y el servidor lo activa con deploy/scripts/activate-release.sh, que aplica
+# migraciones, cambia de versión de forma atómica, comprueba /up y regresa a la versión anterior si algo falla.
+#
+# Secretos del entorno «production» (Settings → Environments → production):
+#   DEPLOY_HOST          IP o dominio del VPS
+#   DEPLOY_SSH_KEY       llave privada del usuario «deploy» (solo para despliegues)
+#   DEPLOY_KNOWN_HOSTS   salida de «ssh-keyscan -t ed25519 <host>»
+# Variable opcional: APP_URL (se muestra como enlace del despliegue).
+name: Deploy
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Publicar en producción
+    needs: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.APP_URL }}
+
+    steps:
+      - name: Obtener el código
+        uses: actions/checkout@v4
+
+      - name: PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql, intl, gd, zip, bcmath
+          coverage: none
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Dependencias de producción
+        run: composer install --no-dev --no-interaction --prefer-dist --no-progress --optimize-autoloader
+
+      - name: Frontend compilado
+        run: |
+          npm ci
+          npm run build
+
+      - name: Paquete de la versión
+        id: package
+        run: |
+          RELEASE="$(date -u +%Y%m%d%H%M%S)-$(echo "${GITHUB_REF_NAME}" | tr -c 'A-Za-z0-9.-' '-')"
+          echo "release=${RELEASE}" >> "$GITHUB_OUTPUT"
+          tar --exclude=./.git --exclude=./.github --exclude=./node_modules --exclude=./tests \
+              --exclude=./storage --exclude=./.env --exclude='./*.xlsx' \
+              -czf "/tmp/${RELEASE}.tgz" .
+
+      - name: Llave SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Subir y activar
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          RELEASE: ${{ steps.package.outputs.release }}
+        run: |
+          SSH="ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes deploy@${DEPLOY_HOST}"
+          scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "/tmp/${RELEASE}.tgz" "deploy@${DEPLOY_HOST}:/var/www/seibi/releases/"
+          $SSH "set -e
+            cd /var/www/seibi/releases
+            mkdir ${RELEASE}
+            tar -xzf ${RELEASE}.tgz -C ${RELEASE}
+            rm ${RELEASE}.tgz
+            bash ${RELEASE}/deploy/scripts/activate-release.sh /var/www/seibi/releases/${RELEASE}"
+
+      - name: Limpiar la llave
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

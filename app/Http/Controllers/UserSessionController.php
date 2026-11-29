@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\Auth\SecurityAuditLog;
 use App\Services\Auth\UserSessionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,7 +14,7 @@ use Illuminate\View\View;
  */
 class UserSessionController extends Controller
 {
-    public function __construct(private UserSessionService $sessions) {}
+    public function __construct(private UserSessionService $sessions, private SecurityAuditLog $audit) {}
 
     public function index(Request $request): View
     {
@@ -44,6 +45,7 @@ class UserSessionController extends Controller
         /** @var User $user */
         $user = $request->user();
         $closed = $this->sessions->closeAll($user, $request->session()->getId());
+        $this->audit->record('El usuario cerró sus sesiones en otros dispositivos', ['usuario' => $user->getKey(), 'cerradas' => $closed]);
 
         return back()->with('success', match ($closed) {
             0 => 'No había otras sesiones abiertas.',

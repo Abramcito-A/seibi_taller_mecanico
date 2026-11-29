@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Role;
 use App\Models\User;
+use App\Services\Auth\SecurityAuditLog;
 use App\Services\Auth\UserSessionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -161,10 +162,18 @@ class UserController extends Controller
 
     private function closeSessionsOf(Request $request, User $usuario): int
     {
-        return $this->sessions->closeAll(
+        $closed = $this->sessions->closeAll(
             $usuario,
             $usuario->is($request->user()) ? $request->session()->getId() : null,
         );
+
+        app(SecurityAuditLog::class)->record('El administrador cerró las sesiones de un usuario', [
+            'administrador' => $request->user()?->getKey(),
+            'usuario' => $usuario->getKey(),
+            'cerradas' => $closed,
+        ]);
+
+        return $closed;
     }
 
     private function availableRoles()

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\Auth\PasswordRecoveryService;
+use App\Services\Auth\SecurityAuditLog;
 use App\Services\Sms\SmsDeliveryException;
 use App\Services\Voice\VoiceDeliveryException;
 use Illuminate\Http\RedirectResponse;
@@ -31,7 +32,7 @@ class PasswordRecoveryController extends Controller
         'email.email' => 'Escribe un correo electrónico válido.',
     ];
 
-    public function __construct(private PasswordRecoveryService $recovery) {}
+    public function __construct(private PasswordRecoveryService $recovery, private SecurityAuditLog $audit) {}
 
     public function create(): View
     {
@@ -44,6 +45,7 @@ class PasswordRecoveryController extends Controller
 
         // El broker solo encuentra cuentas activas; respeta su propio límite de un enlace por minuto.
         Password::sendResetLink(['email' => $email, 'activo' => true]);
+        $this->audit->record('Recuperación de contraseña solicitada', ['metodo' => 'correo', 'correo' => $email]);
 
         return back()
             ->withInput(['email' => $email, 'metodo' => 'correo'])
@@ -91,6 +93,10 @@ class PasswordRecoveryController extends Controller
             ? PasswordRecoveryService::EXPIRED
             : $this->recovery->verifyCode($user, $validated['codigo']);
 
+        if ($result !== PasswordRecoveryService::VERIFIED) {
+            $this->audit->record('Código de recuperación rechazado', ['correo' => $email, 'motivo' => $result], 'warning');
+        }
+
         if ($result === PasswordRecoveryService::VERIFIED) {
             $request->session()->forget([self::CODE_EMAIL_KEY, self::CODE_CHANNEL_KEY]);
 
@@ -110,6 +116,7 @@ class PasswordRecoveryController extends Controller
         $email = $this->validatedEmail($request);
         $user = $this->recovery->findRecoverableUser($email);
         $isCall = $channel === PasswordRecoveryService::CHANNEL_CALL;
+        $this->audit->record('Recuperación de contraseña solicitada', ['metodo' => $channel, 'correo' => $email]);
 
         if ($user !== null) {
             try {
@@ -177,6 +184,10 @@ class PasswordRecoveryController extends Controller
             $request->session()->forget(self::QUESTION_SESSION_KEY);
 
             return $this->redirectToNewPassword($user);
+        }
+
+        if ($result !== PasswordRecoveryService::VERIFIED) {
+            $this->audit->record('Respuesta secreta incorrecta', ['usuario' => $user->getKey(), 'motivo' => $result], 'warning');
         }
 
         if ($result === PasswordRecoveryService::LOCKED) {

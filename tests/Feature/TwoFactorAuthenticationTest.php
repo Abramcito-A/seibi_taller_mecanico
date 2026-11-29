@@ -8,6 +8,7 @@ use App\Services\Sms\SmsSender;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
+use Psr\Log\LoggerInterface;
 
 uses(RefreshDatabase::class);
 
@@ -203,6 +204,7 @@ test('in local development the code is logged only when the mail guard would blo
 test('outside local development the code is never written to the log', function () {
     config(['mail.default' => 'smtp', 'seibi.mail.local_test.recipient' => 'pruebas@seibi.test']);
     Log::spy();
+    Log::shouldReceive('channel')->with('security')->andReturn(Mockery::spy(LoggerInterface::class));
 
     passwordStep(twoFactorUser(['email' => 'otra.persona@seibi.test']));
 

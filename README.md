@@ -1915,6 +1915,7 @@ php artisan test --compact tests/Unit    # solo unitarias (sin base de datos)
 | `UserManagementTest` | Alta de usuarios con celular, primer acceso con pregunta secreta y reactivación por el administrador. |
 | `UserSessionTest` | Mis sesiones, cierre remoto y cierre automático al cambiar la contraseña o desactivar la cuenta. |
 | `SecurityHeadersTest` | Cabeceras de seguridad del panel y del portal, y HSTS en producción. |
+| `SecurityAuditLogTest` | Bitácora de seguridad: contraseñas rechazadas, accesos completados y códigos rechazados, sin datos sensibles. |
 | `RoleAccessTest` | Permisos por rol y navegación. |
 | `ClienteTest` / `VehiculoTest` | Registro, búsqueda, validaciones y kilometraje máximo. |
 | `OrdenServicioTest` | Recepción, fotos descritas, mecánico asignado, visibilidad del mecánico y diagnóstico. |
@@ -1922,7 +1923,7 @@ php artisan test --compact tests/Unit    # solo unitarias (sin base de datos)
 | `PartSearchTest` | Buscador, normalización de ofertas y agregado a la cotización. |
 | `FallaComunTest` | Catálogo de fallas comunes. |
 
-**Estado actual:** 448 pruebas (187 unitarias y 261 de funcionalidad) y 1,511 verificaciones, todas aprobadas. El detalle de cada archivo, las convenciones y los pendientes están en [`PRUEBAS.md`](PRUEBAS.md). El manual de operación por rol está en [`MANUAL_USUARIO.md`](MANUAL_USUARIO.md).
+**Estado actual:** 451 pruebas (187 unitarias y 264 de funcionalidad) y 1,520 verificaciones, todas aprobadas. El detalle de cada archivo, las convenciones y los pendientes están en [`PRUEBAS.md`](PRUEBAS.md). El manual de operación por rol está en [`MANUAL_USUARIO.md`](MANUAL_USUARIO.md).
 
 ### 31.6. Comandos de Mantenimiento y Tareas Programadas
 | Comando | Función |
@@ -1935,20 +1936,92 @@ php artisan test --compact tests/Unit    # solo unitarias (sin base de datos)
 En el servidor, el programador de tareas requiere una entrada de cron:
 
 ```bash
-* * * * * cd /ruta/a/seibi && php artisan schedule:run >> /dev/null 2>&1
+* * * * * cd /var/www/seibi/current && php artisan schedule:run >> /dev/null 2>&1
 ```
 
-### 31.7. Despliegue a Producción
-1. Servidor con PHP 8.3 o superior, MySQL y HTTPS con un dominio propio (fijo en `APP_URL`).
-2. `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`, `SESSION_ENCRYPT=true` y `SEIBI_MFA_ENABLED=true`.
-3. `composer install --no-dev --optimize-autoloader` y `npm ci && npm run build`.
-4. `php artisan migrate --force`, `php artisan config:cache`, `php artisan route:cache` y `php artisan view:cache`.
-5. Configurar el cron del programador (Sección 31.6). Hoy los correos se envían al momento; no se requiere un trabajador de cola.
-6. Verificar el dominio en Brevo (SPF, DKIM y DMARC) antes de poner `SEIBI_MAIL_DOMAIN_VERIFIED=true`, siguiendo los pasos de `config/seibi.php`.
-7. SMS reales: `SEIBI_SMS_DRIVER=brevo`, `BREVO_API_KEY` y créditos de SMS en Brevo. Llamadas reales: `SEIBI_VOICE_DRIVER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` y `TWILIO_FROM` (número de Twilio con voz).
-8. Capturar el celular de cada usuario en *Gestión de usuarios*; cada uno elegirá su pregunta secreta en su siguiente acceso.
+### 31.7. Despliegue a Producción (VPS Hetzner)
 
-Las instrucciones detalladas de cuentas y sesiones están en [`AUTHENTICATION.md`](AUTHENTICATION.md).
+**Infraestructura:** un VPS de Hetzner Cloud (plan CX22: 2 vCPU, 4 GB de RAM y 40 GB de disco, con Ubuntu 24.04) que contiene Nginx, PHP 8.4-FPM, MySQL 8 y HTTPS con Let's Encrypt. Todo lo del servidor está versionado en `deploy/`:
+
+| Archivo | Función |
+| :--- | :--- |
+| `deploy/provision.sh` | Aprovisionamiento inicial (una vez, como root): paquetes, swap, usuario `deploy`, MySQL, `.env` con secretos aleatorios, PHP-FPM, Nginx, firewall, fail2ban, HTTPS, SSH solo con llave y cron. |
+| `deploy/nginx/seibi.conf` | Sitio de Nginx: raíz en la versión activa, caché de `/build`, bloqueo de archivos ocultos y de PHP fuera de `index.php`. |
+| `deploy/php/99-seibi.ini`, `deploy/php/seibi-pool.conf` | Límites de subida, OPcache y pool de PHP-FPM que corre como `deploy`. |
+| `deploy/env.production.example` | Plantilla del `.env` de producción (`APP_DEBUG=false`, sesión cifrada y segura, MFA activo, registros diarios). |
+| `deploy/scripts/activate-release.sh` | Activa una versión: enlaza `.env` y `storage`, migra, genera cachés, cambia de versión de forma atómica, recarga PHP-FPM y comprueba `/up`; si falla, regresa a la anterior. |
+| `deploy/scripts/rollback.sh` | Regresa manualmente a la versión anterior o a una concreta. |
+
+**Estructura en el servidor:**
+```text
+/var/www/seibi/
+├── current -> releases/20261130120000-v1.0.0   (versión activa; Nginx apunta aquí)
+├── releases/                                    (últimas 5 versiones)
+└── shared/
+    ├── .env                                     (secretos; nunca en el repositorio)
+    └── storage/                                 (fotos, registros y sesiones; se conservan entre versiones)
+```
+
+**Aprovisionamiento (una vez):**
+```bash
+# Desde la PC, con la llave SSH registrada en Hetzner al crear el VPS:
+scp -r deploy root@IP_DEL_VPS:/root/seibi-deploy
+ssh root@IP_DEL_VPS 'DOMAIN=seibi.ejemplo.com CERTBOT_EMAIL=admin@ejemplo.com \
+    DEPLOY_PUBLIC_KEY="ssh-ed25519 AAAA... github-actions" bash /root/seibi-deploy/provision.sh'
+```
+Después se completan en `/var/www/seibi/shared/.env` los datos de correo (Brevo), SerpApi y, si se usan, SMS y llamadas. Sin dominio propio se puede usar `IP-CON-GUIONES.sslip.io` como `DOMAIN` (por ejemplo `5-75-1-20.sslip.io`).
+
+### 31.8. Integración y Despliegue Continuos (GitHub Actions)
+```mermaid
+flowchart LR
+    PR[Pull Request] --> CI[CI: Pint + build + 451 pruebas en MySQL]
+    CI -->|aprobado y combinado| MAIN[main]
+    MAIN --> TAG[Tag vX.Y.Z]
+    TAG --> CI2[CI completa]
+    CI2 --> PKG[Paquete: vendor sin dev + build de Vite]
+    PKG -->|SSH como deploy| ACT[activate-release.sh]
+    ACT -->|/up responde| OK[Versión activa]
+    ACT -->|/up falla| RB[Regresa a la versión anterior]
+```
+
+| Workflow | Cuándo corre | Qué hace |
+| :--- | :--- | :--- |
+| `.github/workflows/ci.yml` | Cada Pull Request y cada cambio a `main`. | Instala dependencias, revisa el formato con Pint, compila el frontend y ejecuta todas las pruebas contra MySQL 8.4. |
+| `.github/workflows/deploy.yml` | Al publicar un tag `vX.Y.Z` o manualmente desde *Actions*. | Corre la CI; si pasa, arma el paquete, lo sube por SSH y lo activa en el VPS. |
+
+**Configuración en GitHub** (*Settings → Environments → production*): secretos `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (llave privada exclusiva de despliegue; su pública va en `DEPLOY_PUBLIC_KEY` del aprovisionamiento) y `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan -t ed25519 IP_DEL_VPS`), y la variable `APP_URL`. En *Branches* se exige que la CI pase antes de combinar a `main`.
+
+### 31.9. Proceso de Liberación (Release)
+**Versionado:** semántico (`MAYOR.MENOR.PARCHE`), con los cambios de cada versión en [`CHANGELOG.md`](CHANGELOG.md).
+
+**Checklist de release:**
+1. Todos los PR de la versión están combinados en `main` y la CI está en verde.
+2. Mover lo de «Sin publicar» del `CHANGELOG.md` a la versión nueva con su fecha (PR `docs: preparar vX.Y.Z`).
+3. Revisar si hay migraciones y confirmar que son compatibles con la versión anterior (solo agregan columnas o tablas).
+4. Si cambió la configuración, actualizar `/var/www/seibi/shared/.env` **antes** de publicar.
+5. Crear y subir el tag: `git tag -a vX.Y.Z -m "SEIBI vX.Y.Z" && git push origin vX.Y.Z`.
+6. Seguir el workflow *Deploy* en GitHub Actions y, al terminar, crear el *Release* en GitHub con las notas del `CHANGELOG.md`.
+7. Verificación manual: iniciar sesión con MFA, abrir una orden y consultar un enlace del portal.
+
+**Estrategia de despliegue:** versiones inmutables en `releases/` y cambio atómico del enlace `current`, sin interrupción del servicio. Las migraciones corren antes del cambio y deben ser compatibles hacia atrás.
+
+**Plan de rollback:**
+- **Automático:** si `/up` no responde tras activar la versión, `activate-release.sh` regresa a la anterior y el workflow falla.
+- **Manual:** `ssh deploy@IP_DEL_VPS 'bash /var/www/seibi/current/deploy/scripts/rollback.sh'` (o con el nombre de una versión concreta).
+- **Con migración incompatible:** primero `php artisan migrate:rollback --step=1` desde la versión nueva y después `rollback.sh`.
+- **Datos:** activar los respaldos automáticos de Hetzner (+20 % del costo del VPS) y, antes de una versión con migraciones, ejecutar `mysqldump seibi > ~/respaldo-vX.Y.Z.sql`.
+
+### 31.10. Monitoreo y Registros
+| Fuente | Ubicación | Contenido |
+| :--- | :--- | :--- |
+| Registro de la aplicación | `shared/storage/logs/laravel-AAAA-MM-DD.log` (14 días) | Errores, excepciones y fallos de envío de correo, SMS o llamadas. |
+| Bitácora de seguridad | `shared/storage/logs/security-AAAA-MM-DD.log` (90 días) | Inicios de sesión, contraseñas rechazadas, bloqueos, códigos de verificación rechazados, recuperaciones y cierres de sesión, con IP y navegador. Nunca contraseñas, códigos ni tokens. |
+| Accesos web | `/var/log/nginx/seibi.access.log` y `seibi.error.log` | Peticiones HTTP, tiempos y errores del servidor web. |
+| Salud | `https://DOMINIO/up` | Responde 200 si la aplicación arranca; lo usan el despliegue y el monitor externo. |
+| Disponibilidad | Monitor externo gratuito (UptimeRobot o Better Stack) sobre `/up` cada 5 minutos | Aviso por correo si el sistema deja de responder. |
+| Métricas del servidor | Consola de Hetzner Cloud | CPU, disco y red del VPS. |
+
+Consulta rápida en el servidor: `tail -f /var/www/seibi/shared/storage/logs/security-$(date +%F).log`.
 
 ---
 
