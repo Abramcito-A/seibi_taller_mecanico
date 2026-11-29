@@ -30,7 +30,7 @@
                 <x-ui.input name="version" label="Versión / Trim" :value="$vehiculo->version" maxlength="100" />
                 <x-ui.input name="placas" label="Placas" :value="$vehiculo->placas" maxlength="15" />
                 <x-ui.input name="numero_serie" label="Número de serie (VIN)" :value="$vehiculo->numero_serie" maxlength="50" />
-                <x-ui.input name="kilometraje_actual" label="Kilometraje actual" type="number" :value="$vehiculo->kilometraje_actual" min="0" />
+                <x-ui.input name="kilometraje_actual" label="Kilometraje actual" type="number" :value="$vehiculo->kilometraje_actual" min="0" max="2000000" step="1" hint="Máximo 2,000,000 km." />
             </div>
             <div class="mt-7 flex flex-col-reverse gap-3 border-t border-seibi-border pt-5 sm:flex-row sm:justify-end">
                 <x-ui.button :href="route('vehiculos.show', $vehiculo)" variant="neutral">Cancelar</x-ui.button>

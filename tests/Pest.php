@@ -1,6 +1,10 @@
 <?php
 
+use App\Models\User;
+use App\Notifications\CodigoDeAcceso;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /*
@@ -16,7 +20,7 @@ use Tests\TestCase;
 
 pest()->extend(TestCase::class)
  // ->use(RefreshDatabase::class)
-    ->in('Feature');
+    ->in('Feature', 'Unit');
 
 /*
 |--------------------------------------------------------------------------
@@ -47,4 +51,25 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+/**
+ * Inicio de sesión completo con el segundo factor: contraseña, código enviado al correo y verificación.
+ * Devuelve la respuesta de la verificación del código (la redirección final tras entrar).
+ */
+function signInWithTwoFactor(TestCase $test, User $user, string $password = 'password'): TestResponse
+{
+    Notification::fake();
+
+    $test->post(route('login.store'), ['email' => $user->email, 'password' => $password])
+        ->assertRedirect(route('login.two-factor'));
+
+    $code = null;
+    Notification::assertSentTo($user, CodigoDeAcceso::class, function (CodigoDeAcceso $notification) use (&$code): bool {
+        $code = $notification->code;
+
+        return true;
+    });
+
+    return $test->post(route('login.two-factor.verify'), ['codigo' => $code]);
 }

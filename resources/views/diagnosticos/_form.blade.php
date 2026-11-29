@@ -64,13 +64,7 @@
             @error('recomendacion')<p class="mt-1.5 text-sm text-red-600">{{ $message }}</p>@enderror
         </div>
 
-        <div>
-            <label for="fotografias" class="mb-2 block text-sm font-semibold text-seibi-ink">Fotografías técnicas</label>
-            <input id="fotografias" name="fotografias[]" type="file" accept="image/jpeg,image/png,image/webp" multiple class="block w-full rounded-lg border border-seibi-border bg-white text-sm text-slate-600 file:mr-4 file:border-0 file:bg-seibi-navy file:px-4 file:py-2.5 file:font-semibold file:text-white hover:file:bg-seibi-navy-dark">
-            <p class="mt-2 text-xs text-slate-500">Máximo 5 imágenes. JPEG, PNG o WebP, 5 MB por archivo.</p>
-            @error('fotografias')<p class="mt-1.5 text-sm text-red-600">{{ $message }}</p>@enderror
-            @error('fotografias.*')<p class="mt-1.5 text-sm text-red-600">{{ $message }}</p>@enderror
-        </div>
+        <x-ui.photo-input id="fotografias" label="Fotografías técnicas" :max="5" hint="Máximo 5 imágenes JPEG, PNG o WebP." />
 
         <div class="flex flex-wrap justify-end gap-2 pt-2">
             <x-ui.button

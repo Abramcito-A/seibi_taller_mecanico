@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -73,6 +74,27 @@ class OrdenServicio extends Model
     public function usuarioResponsable(): BelongsTo
     {
         return $this->belongsTo(User::class, 'id_usuario');
+    }
+
+    /**
+     * Mecánico al que la recepción asignó el vehículo.
+     */
+    public function mecanico(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'id_mecanico');
+    }
+
+    public function isAssignedTo(User $user): bool
+    {
+        return $this->id_mecanico !== null && (int) $this->id_mecanico === (int) $user->getKey();
+    }
+
+    /**
+     * Órdenes que el usuario puede ver: el mecánico solo las que tiene asignadas; los demás roles, todas.
+     */
+    public function scopeVisibleTo(Builder $query, User $user): Builder
+    {
+        return $user->hasRole('mecanico') ? $query->where('id_mecanico', $user->getKey()) : $query;
     }
 
     public function ordenOrigen(): BelongsTo

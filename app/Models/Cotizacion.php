@@ -29,6 +29,14 @@ class Cotizacion extends Model
         'sustituida' => ['label' => 'Sustituida por otra versión', 'tone' => 'neutral'],
     ];
 
+    /** Etiquetas visibles de los tipos de trabajo. */
+    public const WORK_TYPE_LABELS = [
+        'diagnostico' => 'Diagnóstico',
+        'mantenimiento' => 'Mantenimiento',
+        'reparacion' => 'Reparación',
+        'otro' => 'Otro',
+    ];
+
     /** Estados con una decisión registrada por el cliente. */
     public const DECIDED_STATUSES = ['aprobada', 'parcialmente_aprobada', 'rechazada'];
 

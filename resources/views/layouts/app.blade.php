@@ -47,16 +47,19 @@
                                 <i data-lucide="chevron-down" class="size-4 shrink-0 transition-transform duration-200" :class="{ 'rotate-180': ordersOpen }" aria-hidden="true"></i>
                             </button>
                             <div id="desktop-orders-navigation" x-show="ordersOpen" x-collapse x-cloak class="mt-1 space-y-1 border-l border-white/10 py-1 pl-3 ml-3">
-                                <x-ui.nav-link href="{{ route('ordenes.index') }}" icon="list" :active="request()->routeIs('ordenes.index', 'ordenes.show', 'ordenes.edit')" class="min-h-9 px-2 py-1.5 text-xs">Todas las órdenes</x-ui.nav-link>
+                                <x-ui.nav-link href="{{ route('ordenes.index') }}" icon="list" :active="request()->routeIs('ordenes.index', 'ordenes.show', 'ordenes.edit')" class="min-h-9 px-2 py-1.5 text-xs">{{ request()->user()->hasRole('mecanico') ? 'Mis órdenes' : 'Todas las órdenes' }}</x-ui.nav-link>
                                 @if (request()->user()->hasRole('recepcionista'))
                                     <x-ui.nav-link href="{{ route('ordenes.create') }}" icon="plus" :active="request()->routeIs('ordenes.create')" class="min-h-9 px-2 py-1.5 text-xs">Nueva recepción</x-ui.nav-link>
                                 @endif
                             </div>
                         </div>
-                        <x-ui.nav-link href="{{ route('clientes.index') }}" icon="users" :active="request()->routeIs('clientes.*')">Clientes</x-ui.nav-link>
-                        <x-ui.nav-link href="{{ route('vehiculos.index') }}" icon="car-front" :active="request()->routeIs('vehiculos.*')">Vehículos</x-ui.nav-link>
+                        @unless (request()->user()->hasRole('mecanico'))
+                            <x-ui.nav-link href="{{ route('clientes.index') }}" icon="users" :active="request()->routeIs('clientes.*')">Clientes</x-ui.nav-link>
+                            <x-ui.nav-link href="{{ route('vehiculos.index') }}" icon="car-front" :active="request()->routeIs('vehiculos.*')">Vehículos</x-ui.nav-link>
+                        @endunless
                         @if (request()->user()->hasRole('administrador'))
                             <x-ui.nav-link href="{{ route('usuarios.index') }}" icon="user-cog" :active="request()->routeIs('usuarios.*')">Gestión de usuarios</x-ui.nav-link>
+                            <x-ui.nav-link href="{{ route('fallas-comunes.index') }}" icon="wrench" :active="request()->routeIs('fallas-comunes.*')">Fallas comunes</x-ui.nav-link>
                         @endif
                     </div>
                 </div>
@@ -81,6 +84,9 @@
                         <p class="text-sm font-semibold text-seibi-ink">{{ request()->user()->name }}</p>
                         <p class="text-xs text-slate-500">{{ $roleLabel }}</p>
                     </div>
+                    <a href="{{ route('sesiones.index') }}" class="grid size-10 place-items-center rounded-lg border border-seibi-border bg-white text-seibi-ink transition hover:bg-seibi-workspace focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-seibi-navy" title="Mis sesiones" aria-label="Mis sesiones">
+                        <i data-lucide="monitor-smartphone" class="size-4" aria-hidden="true"></i>
+                    </a>
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
                         <x-ui.button type="submit" variant="neutral" icon="log-out" class="px-3" aria-label="Cerrar sesión">Salir</x-ui.button>
@@ -145,16 +151,19 @@
                                 <i data-lucide="chevron-down" class="size-4 shrink-0 transition-transform duration-200" :class="{ 'rotate-180': ordersOpen }" aria-hidden="true"></i>
                             </button>
                             <div id="mobile-orders-navigation" x-show="ordersOpen" x-collapse x-cloak class="mt-1 space-y-1 border-l border-white/10 py-1 pl-3 ml-3">
-                                <x-ui.nav-link href="{{ route('ordenes.index') }}" icon="list" :active="request()->routeIs('ordenes.index', 'ordenes.show', 'ordenes.edit')" class="min-h-9 px-2 py-1.5 text-xs" @click="mobileNavOpen = false">Todas las órdenes</x-ui.nav-link>
+                                <x-ui.nav-link href="{{ route('ordenes.index') }}" icon="list" :active="request()->routeIs('ordenes.index', 'ordenes.show', 'ordenes.edit')" class="min-h-9 px-2 py-1.5 text-xs" @click="mobileNavOpen = false">{{ request()->user()->hasRole('mecanico') ? 'Mis órdenes' : 'Todas las órdenes' }}</x-ui.nav-link>
                                 @if (request()->user()->hasRole('recepcionista'))
                                     <x-ui.nav-link href="{{ route('ordenes.create') }}" icon="plus" :active="request()->routeIs('ordenes.create')" class="min-h-9 px-2 py-1.5 text-xs" @click="mobileNavOpen = false">Nueva recepción</x-ui.nav-link>
                                 @endif
                             </div>
                         </div>
-                        <x-ui.nav-link href="{{ route('clientes.index') }}" icon="users" :active="request()->routeIs('clientes.*')" @click="mobileNavOpen = false">Clientes</x-ui.nav-link>
-                        <x-ui.nav-link href="{{ route('vehiculos.index') }}" icon="car-front" :active="request()->routeIs('vehiculos.*')" @click="mobileNavOpen = false">Vehículos</x-ui.nav-link>
+                        @unless (request()->user()->hasRole('mecanico'))
+                            <x-ui.nav-link href="{{ route('clientes.index') }}" icon="users" :active="request()->routeIs('clientes.*')" @click="mobileNavOpen = false">Clientes</x-ui.nav-link>
+                            <x-ui.nav-link href="{{ route('vehiculos.index') }}" icon="car-front" :active="request()->routeIs('vehiculos.*')" @click="mobileNavOpen = false">Vehículos</x-ui.nav-link>
+                        @endunless
                         @if (request()->user()->hasRole('administrador'))
                             <x-ui.nav-link href="{{ route('usuarios.index') }}" icon="user-cog" :active="request()->routeIs('usuarios.*')" @click="mobileNavOpen = false">Gestión de usuarios</x-ui.nav-link>
+                            <x-ui.nav-link href="{{ route('fallas-comunes.index') }}" icon="wrench" :active="request()->routeIs('fallas-comunes.*')" @click="mobileNavOpen = false">Fallas comunes</x-ui.nav-link>
                         @endif
                     </div>
                 </div>

@@ -2,6 +2,7 @@ import Alpine from 'alpinejs';
 import collapse from '@alpinejs/collapse';
 import focus from '@alpinejs/focus';
 import { animate } from 'motion';
+import { initPhotoUploaders } from './photo-uploader';
 import {
 	ArrowLeft,
 	ArrowRight,
@@ -13,18 +14,29 @@ import {
 	CircleCheck,
 	Eye,
 	EyeOff,
+	FileText,
+	ImagePlus,
 	Info,
+	KeyRound,
+	Laptop,
 	LayoutDashboard,
 	ArrowUpRight,
 	LogOut,
+	Lock,
 	LockKeyhole,
 	List,
 	Mail,
 	Menu,
+	MonitorSmartphone,
+	Phone,
 	Plus,
+	Save,
 	Search,
 	ShieldCheck,
+	Smartphone,
 	TriangleAlert,
+	UserCog,
+	UserPlus,
 	Users,
 	Wrench,
 	X,
@@ -35,6 +47,8 @@ Alpine.plugin(focus);
 Alpine.plugin(collapse);
 window.Alpine = Alpine;
 Alpine.start();
+
+initPhotoUploaders();
 
 document.addEventListener('click', (event) => {
 	const button = event.target.closest('[data-back-button]');
@@ -204,18 +218,29 @@ createIcons({
 		CircleCheck,
 		Eye,
 		EyeOff,
+		FileText,
+		ImagePlus,
 		Info,
+		KeyRound,
+		Laptop,
 		LayoutDashboard,
 		ArrowUpRight,
 		LogOut,
+		Lock,
 		LockKeyhole,
 		List,
 		Mail,
 		Menu,
+		MonitorSmartphone,
+		Phone,
 		Plus,
+		Save,
 		Search,
 		ShieldCheck,
+		Smartphone,
 		TriangleAlert,
+		UserCog,
+		UserPlus,
 		Users,
 		Wrench,
 		X,

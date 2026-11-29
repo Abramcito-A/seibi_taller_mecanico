@@ -18,6 +18,9 @@
         <div class="pointer-events-none absolute bottom-1/3 right-0 h-px w-[12vw] bg-seibi-navy/20" aria-hidden="true"></div>
 
         <section class="w-full max-w-[28rem]" data-motion="enter" aria-labelledby="login-title">
+            @if (session('success'))
+                <x-ui.alert variant="success" class="mb-4">{{ session('success') }}</x-ui.alert>
+            @endif
             @if (session('error'))
                 <x-ui.alert variant="error" class="mb-4">{{ session('error') }}</x-ui.alert>
             @endif
@@ -62,7 +65,10 @@
                         </div>
 
                         <div class="space-y-1.5">
-                            <label for="password" class="block text-sm font-semibold text-seibi-ink">Contraseña</label>
+                            <div class="flex items-baseline justify-between gap-3">
+                                <label for="password" class="block text-sm font-semibold text-seibi-ink">Contraseña</label>
+                                <a href="{{ route('password.request') }}" class="text-xs font-semibold text-seibi-navy underline-offset-2 hover:underline">¿Olvidaste tu contraseña?</a>
+                            </div>
                             <div class="relative">
                                 <i data-lucide="lock-keyhole" class="pointer-events-none absolute left-3.5 top-1/2 size-[1.125rem] -translate-y-1/2 text-slate-400" aria-hidden="true"></i>
                                 <input id="password" name="password" :type="showPassword ? 'text' : 'password'" autocomplete="current-password" required aria-invalid="{{ $errors->has('password') ? 'true' : 'false' }}" @if ($errors->has('password')) aria-describedby="password-error" @endif class="ui-input pl-11 pr-24">

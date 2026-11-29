@@ -19,6 +19,12 @@ function quotationUserWithRole(string $roleName): User
         ['descripcion' => 'Rol para pruebas de cotizaciones.'],
     );
 
+    // Un solo mecánico por prueba: es el que la recepción asigna a las órdenes de este archivo.
+    if ($roleName === 'mecanico') {
+        return User::query()->where('id_rol', $role->id_rol)->first()
+            ?? User::factory()->create(['id_rol' => $role->id_rol]);
+    }
+
     return User::factory()->create(['id_rol' => $role->id_rol]);
 }
 
@@ -28,7 +34,7 @@ function quotationOrder(): OrdenServicio
     $vehicle = Vehiculo::factory()->create(['id_cliente' => $client->id_cliente]);
     $mechanic = quotationUserWithRole('mecanico');
 
-    $order = OrdenServicio::factory()->create([
+    $order = OrdenServicio::factory()->assignedTo(quotationUserWithRole('mecanico'))->create([
         'id_vehiculo' => $vehicle->id_vehiculo,
         'id_usuario' => $mechanic->id,
     ]);
@@ -125,7 +131,7 @@ test('mechanic edits and deletes draft quotations but historical quotations rema
     $quotation = $order->cotizaciones()->firstOrFail();
 
     $updated = quotationPayload([[
-        'tipo_concepto' => 'servicio',
+        'tipo_concepto' => 'otro',
         'descripcion' => 'Concepto actualizado',
         'cantidad' => '2.00',
         'precio_unitario' => '250.00',
@@ -377,11 +383,31 @@ test('editing with the real form keeps a stored shopping link that the url rule 
         ->and($quotation->refresh()->total)->toBe('600.00');
 });
 
+test('opening a new quotation again reuses the empty draft instead of creating another one', function () {
+    $mechanic = quotationUserWithRole('mecanico');
+    $order = quotationOrder();
+
+    $this->actingAs($mechanic);
+
+    $first = $this->get(route('cotizaciones.create', $order));
+    $second = $this->get(route('cotizaciones.create', $order));
+
+    $draft = $order->cotizaciones()->sole();
+    $first->assertRedirect(route('cotizaciones.edit', [$order, $draft]));
+    $second->assertRedirect(route('cotizaciones.edit', [$order, $draft]));
+
+    $this->post(route('cotizaciones.store', $order), quotationPayload())->assertRedirect();
+    $this->get(route('cotizaciones.create', $order))->assertRedirect();
+
+    expect($order->cotizaciones()->count())->toBe(2)
+        ->and($order->cotizaciones()->where('estado', 'borrador')->whereDoesntHave('detalles')->count())->toBe(1);
+});
+
 test('mechanic cannot start or save a quotation before a diagnosis is registered', function () {
     $mechanic = quotationUserWithRole('mecanico');
     $client = Cliente::factory()->create();
     $vehicle = Vehiculo::factory()->create(['id_cliente' => $client->id_cliente]);
-    $order = OrdenServicio::factory()->create(['id_vehiculo' => $vehicle->id_vehiculo, 'id_usuario' => $mechanic->id]);
+    $order = OrdenServicio::factory()->assignedTo(quotationUserWithRole('mecanico'))->create(['id_vehiculo' => $vehicle->id_vehiculo, 'id_usuario' => $mechanic->id]);
     $diagnosisTab = route('ordenes.show', ['orden' => $order, 'seccion' => 'diagnosticos']);
     $message = 'Registra al menos un hallazgo de diagnóstico antes de crear una cotización.';
 
@@ -395,6 +421,35 @@ test('mechanic cannot start or save a quotation before a diagnosis is registered
         ->assertSessionHas('error', $message);
 
     expect($order->cotizaciones()->count())->toBe(0);
+});
+
+test('a service is charged once and only pieces keep brand, part number and purchase data', function () {
+    $mechanic = quotationUserWithRole('mecanico');
+    $this->actingAs($mechanic);
+    $order = quotationOrder();
+    $commercialData = [
+        'marca' => 'Marca X',
+        'numero_parte' => 'NP-1',
+        'tienda_origen' => 'Tienda',
+        'fabricante' => 'Fabricante',
+        'url_origen' => 'https://example.com/pieza',
+        'imagen_url' => 'https://example.com/pieza.jpg',
+    ];
+
+    $this->post(route('cotizaciones.store', $order), quotationPayload([
+        ['tipo_concepto' => 'servicio', 'descripcion' => 'Alineación', 'cantidad' => '3', 'precio_unitario' => '450.00', 'moneda' => 'MXN', ...$commercialData],
+        ['tipo_concepto' => 'pieza', 'descripcion' => 'Balatas', 'cantidad' => '2', 'precio_unitario' => '300.00', 'moneda' => 'MXN', ...$commercialData],
+    ]))->assertRedirect();
+
+    $quotation = $order->cotizaciones()->firstOrFail();
+    $service = $quotation->detalles()->where('tipo_concepto', 'servicio')->firstOrFail();
+    $piece = $quotation->detalles()->where('tipo_concepto', 'pieza')->firstOrFail();
+
+    expect($service->cantidad)->toBe('1.00')
+        ->and($service->importe)->toBe('450.00')
+        ->and($service->only(array_keys($commercialData)))->each->toBeNull()
+        ->and($piece->only(array_keys($commercialData)))->toBe($commercialData)
+        ->and($quotation->total)->toBe('1050.00');
 });
 
 test('edit form renders piece quantities as whole numbers', function () {

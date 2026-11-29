@@ -12,10 +12,7 @@ uses(RefreshDatabase::class);
 test('each staff role reaches its own dashboard after login', function (string $roleName, string $dashboardTitle) {
     $user = userWithRole($roleName);
 
-    $this->post(route('login.store'), [
-        'email' => $user->email,
-        'password' => 'password',
-    ])->assertRedirect(route('dashboard'));
+    signInWithTwoFactor($this, $user)->assertRedirect(route('dashboard'));
 
     $this->get(route('dashboard'))
         ->assertOk()
@@ -32,10 +29,17 @@ test('sidebar exposes the single service orders module with role-specific action
 
     $response = $this->get(route('dashboard'))->assertOk();
     $response->assertSee('Órdenes de servicio')
-        ->assertSee('Todas las órdenes')
-        ->assertSee(route('ordenes.index'), false)
-        ->assertSee(route('clientes.index'), false)
-        ->assertSee(route('vehiculos.index'), false);
+        ->assertSee($roleName === 'mecanico' ? 'Mis órdenes' : 'Todas las órdenes')
+        ->assertSee(route('ordenes.index'), false);
+
+    // El mecánico no consulta clientes ni vehículos sueltos; los ve dentro de sus órdenes asignadas.
+    if ($roleName === 'mecanico') {
+        $response->assertDontSee(route('clientes.index'), false)
+            ->assertDontSee(route('vehiculos.index'), false);
+    } else {
+        $response->assertSee(route('clientes.index'), false)
+            ->assertSee(route('vehiculos.index'), false);
+    }
 
     if ($canCreateReception) {
         $response->assertSee('Nueva recepción')
@@ -67,15 +71,16 @@ test('administrators can consult customer and vehicle records but cannot mutate 
     $this->get(route('vehiculos.edit', $vehiculo))->assertForbidden();
 });
 
-test('mechanics can consult customers and vehicles but cannot modify them directly', function () {
+test('mechanics cannot browse or modify customers and vehicles outside their assigned orders', function () {
     $this->actingAs(userWithRole('mecanico'));
     $cliente = Cliente::factory()->create();
     $vehiculo = Vehiculo::factory()->create();
 
-    $this->get(route('clientes.index'))->assertOk();
-    $this->get(route('clientes.show', $cliente))->assertOk();
-    $this->get(route('vehiculos.index'))->assertOk();
-    $this->get(route('vehiculos.show', $vehiculo))->assertOk();
+    $this->get(route('clientes.index'))->assertForbidden();
+    $this->get(route('clientes.search', ['q' => 'a']))->assertForbidden();
+    $this->get(route('clientes.show', $cliente))->assertForbidden();
+    $this->get(route('vehiculos.index'))->assertForbidden();
+    $this->get(route('vehiculos.show', $vehiculo))->assertForbidden();
 
     $forbidden = $this->get(route('clientes.create'));
     $forbidden->assertForbidden()
@@ -87,11 +92,6 @@ test('mechanics can consult customers and vehicles but cannot modify them direct
     $this->put(route('clientes.update', $cliente), ['nombre' => 'No autorizado'])->assertForbidden();
     $this->get(route('vehiculos.create'))->assertForbidden();
     $this->put(route('vehiculos.update', $vehiculo), ['marca' => 'No autorizada'])->assertForbidden();
-
-    $this->get(route('clientes.index'))
-        ->assertDontSee('Nuevo cliente')
-        ->assertDontSee('Editar')
-        ->assertDontSee('Eliminar');
 });
 
 test('visitors remain redirected to login instead of receiving a forbidden page', function () {

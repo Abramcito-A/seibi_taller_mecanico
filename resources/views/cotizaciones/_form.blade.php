@@ -20,7 +20,7 @@
                 <label for="tipo" class="mb-2 block text-sm font-semibold text-seibi-ink">Tipo de trabajo</label>
                 <select id="tipo" name="tipo" required class="w-full rounded-lg border border-seibi-border bg-white px-3 py-2.5 text-sm text-seibi-ink focus:border-seibi-navy focus:outline-none focus:ring-2 focus:ring-seibi-navy/15">
                     @foreach ($workTypes as $workType)
-                        <option value="{{ $workType }}" @selected(old('tipo', $cotizacion->tipo ?? 'reparacion') === $workType)>{{ ucfirst(str_replace('_', ' ', $workType)) }}</option>
+                        <option value="{{ $workType }}" @selected(old('tipo', $cotizacion->tipo ?? 'reparacion') === $workType)>{{ \App\Models\Cotizacion::WORK_TYPE_LABELS[$workType] ?? $workType }}</option>
                     @endforeach
                 </select>
                 @error('tipo')<p class="mt-1.5 text-sm text-red-600">{{ $message }}</p>@enderror
@@ -116,15 +116,40 @@
         let nextIndex = list.querySelectorAll('[data-detail-row]').length;
 
         const money = value => new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(value || 0);
+        // Campos y etiquetas por tipo de concepto (mismas reglas que el servidor).
+        const fieldLabels = @js(\App\Models\DetalleCotizacion::CONCEPT_FIELD_LABELS);
         const adjustQuantityInput = row => {
             const type = row.querySelector('[data-detail-type]');
             const quantity = row.querySelector('[data-quantity-input]');
             const label = row.querySelector('[data-quantity-label]');
             if (!type || !quantity || !label) return;
-            if (type.value === 'mano_obra') {
+            const kind = type.value;
+            const labels = fieldLabels[kind] || fieldLabels.otro;
+
+            row.querySelector('[data-description-label]').textContent = labels.descripcion;
+            row.querySelector('[data-description-input]').placeholder = labels.placeholder;
+            row.querySelector('[data-price-label]').textContent = labels.precio;
+
+            // Marca, número de parte y datos de compra: solo piezas. Los campos ocultos no se envían.
+            row.querySelectorAll('[data-piece-only]').forEach(section => {
+                section.classList.toggle('hidden', kind !== 'pieza');
+                section.querySelectorAll('input').forEach(input => { input.disabled = kind !== 'pieza'; });
+            });
+            row.querySelectorAll('[data-service-only]').forEach(note => note.classList.toggle('hidden', kind !== 'servicio'));
+
+            // Servicio: se cobra una vez, sin cantidad.
+            const quantityWrapper = row.querySelector('[data-quantity-wrapper]');
+            const descriptionWrapper = row.querySelector('[data-description-wrapper]');
+            quantityWrapper.classList.toggle('hidden', kind === 'servicio');
+            descriptionWrapper.classList.toggle('md:col-span-7', kind === 'servicio');
+            descriptionWrapper.classList.toggle('md:col-span-5', kind !== 'servicio');
+
+            if (kind === 'mano_obra') {
                 label.textContent = 'Horas';
                 quantity.min = '0.01';
+                quantity.max = '9999.99';
                 quantity.step = '0.01';
+                quantity.inputMode = 'decimal';
             } else {
                 // Piezas, servicios y otros: solo unidades enteras.
                 label.textContent = 'Cantidad';
@@ -132,7 +157,9 @@
                 quantity.max = '9999';
                 quantity.step = '1';
                 quantity.inputMode = 'numeric';
-                if (quantity.value !== '') {
+                if (kind === 'servicio') {
+                    quantity.value = '1';
+                } else if (quantity.value !== '') {
                     const number = Number(quantity.value);
                     quantity.value = String(Number.isFinite(number) ? Math.max(1, Math.round(number)) : 1);
                 }
@@ -208,6 +235,7 @@
             const type = event.target.closest('[data-detail-type]');
             if (type) {
                 adjustQuantityInput(type.closest('[data-detail-row]'));
+                recalculate();
             }
         });
         form.addEventListener('click', event => {

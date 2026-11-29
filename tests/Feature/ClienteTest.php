@@ -99,6 +99,27 @@ test('validación falla cuando teléfono está vacío', function () {
     $response->assertSessionHasErrors('telefono');
 });
 
+test('validación rechaza teléfonos con letras o con menos de 10 dígitos', function (string $telefono) {
+    $response = $this->post(route('clientes.store'), [
+        'nombre' => 'Pedro',
+        'apellido' => 'Lopez',
+        'telefono' => $telefono,
+        'correo' => 'pedro@example.com',
+    ]);
+
+    $response->assertSessionHasErrors('telefono');
+    expect(Cliente::query()->where('correo', 'pedro@example.com')->exists())->toBeFalse();
+})->with(['87-1abc', '12345']);
+
+test('validación acepta teléfonos con espacios, guiones, paréntesis y lada internacional', function (string $telefono) {
+    $this->post(route('clientes.store'), [
+        'nombre' => 'Pedro',
+        'apellido' => 'Lopez',
+        'telefono' => $telefono,
+        'correo' => 'pedro@example.com',
+    ])->assertSessionHasNoErrors();
+})->with(['871 123 4567', '(871) 123-45-67', '+52 871 123 4567']);
+
 test('validación falla cuando correo tiene formato inválido', function () {
     $response = $this->post(route('clientes.store'), [
         'nombre' => 'María',

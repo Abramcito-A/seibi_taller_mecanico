@@ -8,9 +8,12 @@
         <form method="POST" action="{{ route('usuarios.store') }}" class="space-y-5">
             @csrf
             <x-ui.input name="name" label="Nombre" :value="old('name')" required maxlength="255" />
-            <x-ui.input name="email" label="Correo electrónico" type="email" :value="old('email')" required maxlength="255" />
-            <x-ui.input name="password" label="Contraseña nueva" type="password" required minlength="8" maxlength="255" />
+            <x-ui.input name="email" label="Correo electrónico" type="email" :value="old('email')" required maxlength="255" hint="Recibirá aquí el enlace si olvida su contraseña." />
+            <x-ui.input name="telefono" label="Celular" type="tel" inputmode="tel" autocomplete="off" :value="old('telefono')" required maxlength="20" hint="10 dígitos. Se usa para enviarle por SMS el código de recuperación." />
+            <x-ui.input name="password" label="Contraseña inicial" type="password" required minlength="8" maxlength="255" />
+            <x-ui.alert variant="info">Al entrar por primera vez, el usuario elegirá su pregunta secreta. Tú no conocerás la respuesta.</x-ui.alert>
             <x-ui.select name="id_rol" label="Rol" required>
+                <option value="" disabled @selected(old('id_rol') === null)>Selecciona un rol</option>
                 @foreach ($roles as $role)
                     <option value="{{ $role->id_rol }}" {{ (string) old('id_rol') === (string) $role->id_rol ? 'selected' : '' }}>{{ ucfirst($role->nombre) }}</option>
                 @endforeach

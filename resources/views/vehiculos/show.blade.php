@@ -18,8 +18,8 @@
             <div><dt class="text-xs font-semibold uppercase text-slate-500">Placas</dt><dd class="mt-1.5 text-sm text-seibi-ink">{{ $vehiculo->placas ?? '—' }}</dd></div>
             <div><dt class="text-xs font-semibold uppercase text-slate-500">Número de serie (VIN)</dt><dd class="mt-1.5 break-all font-mono text-sm text-seibi-ink">{{ $vehiculo->numero_serie ?? '—' }}</dd></div>
             <div><dt class="text-xs font-semibold uppercase text-slate-500">Kilometraje</dt><dd class="mt-1.5 text-sm text-seibi-ink">{{ $vehiculo->kilometraje_actual ? number_format($vehiculo->kilometraje_actual) . ' km' : '—' }}</dd></div>
-            <div><dt class="text-xs font-semibold uppercase text-slate-500">Fecha de registro</dt><dd class="mt-1.5 text-sm text-seibi-ink">{{ $vehiculo->fecha_registro ? \Carbon\Carbon::parse($vehiculo->fecha_registro)->format('d/m/Y H:i') : '—' }}</dd></div>
-            <div><dt class="text-xs font-semibold uppercase text-slate-500">Última actualización</dt><dd class="mt-1.5 text-sm text-seibi-ink">{{ $vehiculo->fecha_actualizacion ? \Carbon\Carbon::parse($vehiculo->fecha_actualizacion)->format('d/m/Y H:i') : '—' }}</dd></div>
+            <div><dt class="text-xs font-semibold uppercase text-slate-500">Fecha de registro</dt><dd class="mt-1.5 text-sm text-seibi-ink">{{ $vehiculo->fecha_registro ? \App\Models\Cotizacion::formatForDisplay(\Carbon\Carbon::parse($vehiculo->fecha_registro), 'd/m/Y H:i') : '—' }}</dd></div>
+            <div><dt class="text-xs font-semibold uppercase text-slate-500">Última actualización</dt><dd class="mt-1.5 text-sm text-seibi-ink">{{ $vehiculo->fecha_actualizacion ? \App\Models\Cotizacion::formatForDisplay(\Carbon\Carbon::parse($vehiculo->fecha_actualizacion), 'd/m/Y H:i') : '—' }}</dd></div>
             @if ($vehiculo->notas)<div class="sm:col-span-2 lg:col-span-3"><dt class="text-xs font-semibold uppercase text-slate-500">Notas</dt><dd class="mt-1.5 whitespace-pre-line text-sm leading-6 text-seibi-ink">{{ $vehiculo->notas }}</dd></div>@endif
         </dl>
     </x-ui.card>

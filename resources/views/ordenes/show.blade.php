@@ -33,7 +33,7 @@
         $todasEvidencias = $orden->evidencias->whereIn('etapa', ['recepcion', 'diagnostico', 'reparacion', 'entrega']);
     @endphp
 
-    <x-ui.page-header :title="$orden->folio" :description="'Ingreso '.$orden->fecha_ingreso->format('d/m/Y · H:i')">
+    <x-ui.page-header :title="$orden->folio" :description="'Ingreso '.\App\Models\Cotizacion::formatForDisplay($orden->fecha_ingreso, 'd/m/Y · H:i')">
         <x-slot:actions>
             <x-ui.badge :tone="$statusTones[$orden->estado] ?? 'neutral'">{{ $statusLabels[$orden->estado] ?? $orden->estado }}</x-ui.badge>
             <x-ui.back-button :fallback="route('ordenes.index')" />
@@ -46,6 +46,17 @@
                     <x-ui.button type="submit" icon="wrench">Iniciar diagnóstico</x-ui.button>
                 </form>
             @endif
+            {{-- Siguiente paso del mecánico visible desde cualquier pestaña. --}}
+            @if ($orden->estado === 'en_diagnostico' && auth()->user()->hasRole('mecanico'))
+                @if ($orden->diagnosticos->isEmpty())
+                    <x-ui.button :href="route('diagnosticos.create', $orden)" icon="plus">Registrar diagnóstico</x-ui.button>
+                @else
+                    <x-ui.button :href="route('diagnosticos.create', $orden)" icon="plus" variant="secondary">Agregar hallazgo</x-ui.button>
+                    @if ($orden->cotizaciones->isEmpty())
+                        <x-ui.button :href="route('cotizaciones.create', $orden)" icon="file-text">Crear cotización</x-ui.button>
+                    @endif
+                @endif
+            @endif
         </x-slot:actions>
     </x-ui.page-header>
 
@@ -57,18 +68,20 @@
 
     <x-ui.card class="mb-5">
         <dl class="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-3 lg:grid-cols-6">
-            <div><dt class="text-xs font-semibold uppercase text-slate-500">Cliente</dt><dd class="mt-1 text-sm font-medium text-seibi-ink"><a href="{{ route('clientes.show', $orden->vehiculo->cliente) }}" class="hover:underline">{{ $orden->vehiculo->cliente->nombre }} {{ $orden->vehiculo->cliente->apellido }}</a></dd></div>
+            <div><dt class="text-xs font-semibold uppercase text-slate-500">Cliente</dt><dd class="mt-1 text-sm font-medium text-seibi-ink">@if (auth()->user()->hasRole('mecanico')){{ $orden->vehiculo->cliente->nombre }} {{ $orden->vehiculo->cliente->apellido }}@else<a href="{{ route('clientes.show', $orden->vehiculo->cliente) }}" class="hover:underline">{{ $orden->vehiculo->cliente->nombre }} {{ $orden->vehiculo->cliente->apellido }}</a>@endif</dd></div>
             <div><dt class="text-xs font-semibold uppercase text-slate-500">Vehículo</dt><dd class="mt-1 text-sm font-medium text-seibi-ink">{{ $orden->vehiculo->marca }} {{ $orden->vehiculo->modelo }} · {{ $orden->vehiculo->anio }}</dd></div>
             <div><dt class="text-xs font-semibold uppercase text-slate-500">Placas</dt><dd class="mt-1 text-sm text-seibi-ink">{{ $orden->vehiculo->placas ?: '—' }}</dd></div>
             @if ($orden->kilometraje_ingreso !== null)<div><dt class="text-xs font-semibold uppercase text-slate-500">Kilometraje</dt><dd class="mt-1 text-sm text-seibi-ink">{{ number_format($orden->kilometraje_ingreso).' km' }}</dd></div>@endif
             <div><dt class="text-xs font-semibold uppercase text-slate-500">Estado</dt><dd class="mt-1 text-sm text-seibi-ink">{{ $statusLabels[$orden->estado] ?? $orden->estado }}</dd></div>
-            <div><dt class="text-xs font-semibold uppercase text-slate-500">Responsable</dt><dd class="mt-1 text-sm text-seibi-ink">{{ $orden->usuarioResponsable->name }}</dd></div>
+            <div><dt class="text-xs font-semibold uppercase text-slate-500">Recibió</dt><dd class="mt-1 text-sm text-seibi-ink">{{ $orden->usuarioResponsable->name }}</dd></div>
+            <div><dt class="text-xs font-semibold uppercase text-slate-500">Mecánico asignado</dt><dd class="mt-1 text-sm {{ $orden->mecanico ? 'text-seibi-ink' : 'font-semibold text-status-pending' }}">{{ $orden->mecanico?->name ?? 'Sin asignar' }}</dd></div>
             <div><dt class="text-xs font-semibold uppercase text-slate-500">Autorización</dt><dd class="mt-1 text-sm text-seibi-ink">{{ $authorizationLabel }}</dd></div>
             @if ($authorizedQuotations->isNotEmpty())<div><dt class="text-xs font-semibold uppercase text-slate-500">Importe autorizado</dt><dd class="mt-1 text-sm font-semibold text-seibi-ink">$ {{ number_format($authorizedAmount / 100, 2, '.', ',') }} MXN</dd></div>@endif
         </dl>
     </x-ui.card>
 
-    <div class="mb-5 overflow-x-auto rounded-lg border border-seibi-border bg-white p-1" role="tablist" aria-label="Secciones del expediente">
+    {{-- En pantallas angostas la pestaña activa se centra para que siempre se vea en qué sección estás. --}}
+    <div class="relative mb-5 overflow-x-auto rounded-lg border border-seibi-border bg-white p-1" role="tablist" aria-label="Secciones del expediente" x-data x-init="const center = () => { const active = $el.querySelector('[aria-selected=true]'); if (active) { $el.scrollLeft = active.offsetLeft - ($el.clientWidth - active.offsetWidth) / 2; } }; center(); document.fonts?.ready.then(center);">
         <div class="flex min-w-max gap-1">
             @foreach ($tabs as $tabKey => $tabLabel)
                 @php $tabUrl = route('ordenes.show', ['orden' => $orden, 'seccion' => $tabKey]); @endphp
@@ -82,7 +95,7 @@
             <x-ui.panel title="Recepción" description="Información principal reportada">
                 <dl class="space-y-4">
                     <div><dt class="text-xs font-semibold uppercase text-slate-500">Problema reportado</dt><dd class="mt-1 whitespace-pre-line text-sm leading-6 text-seibi-ink">{{ $orden->descripcion_problema }}</dd></div>
-                    <div><dt class="text-xs font-semibold uppercase text-slate-500">Observaciones</dt><dd class="mt-1 whitespace-pre-line text-sm text-seibi-ink">{{ $orden->observaciones ?: '—' }}</dd></div>
+                    @if (filled($orden->observaciones))<div><dt class="text-xs font-semibold uppercase text-slate-500">Observaciones</dt><dd class="mt-1 whitespace-pre-line text-sm text-seibi-ink">{{ $orden->observaciones }}</dd></div>@endif
                 </dl>
             </x-ui.panel>
             <x-ui.panel title="Actividad reciente" description="Diagnósticos y cambios principales">
@@ -95,10 +108,10 @@
     @if ($section === 'recepcion')
         <x-ui.panel title="Recepción" description="Datos registrados al ingresar el vehículo">
             <dl class="grid gap-5 sm:grid-cols-2">
-                <div><dt class="text-xs font-semibold uppercase text-slate-500">Fecha de entrada</dt><dd class="mt-1 text-sm text-seibi-ink">{{ $orden->fecha_ingreso->format('d/m/Y · H:i') }}</dd></div>
+                <div><dt class="text-xs font-semibold uppercase text-slate-500">Fecha de entrada</dt><dd class="mt-1 text-sm text-seibi-ink">{{ \App\Models\Cotizacion::formatForDisplay($orden->fecha_ingreso, 'd/m/Y · H:i') }}</dd></div>
                 @if ($orden->kilometraje_ingreso !== null)<div><dt class="text-xs font-semibold uppercase text-slate-500">Kilometraje</dt><dd class="mt-1 text-sm text-seibi-ink">{{ number_format($orden->kilometraje_ingreso).' km' }}</dd></div>@endif
                 <div class="sm:col-span-2"><dt class="text-xs font-semibold uppercase text-slate-500">Problema reportado</dt><dd class="mt-1 whitespace-pre-line text-sm leading-6 text-seibi-ink">{{ $orden->descripcion_problema }}</dd></div>
-                <div class="sm:col-span-2"><dt class="text-xs font-semibold uppercase text-slate-500">Observaciones</dt><dd class="mt-1 whitespace-pre-line text-sm text-seibi-ink">{{ $orden->observaciones ?: '—' }}</dd></div>
+                @if (filled($orden->observaciones))<div class="sm:col-span-2"><dt class="text-xs font-semibold uppercase text-slate-500">Observaciones</dt><dd class="mt-1 whitespace-pre-line text-sm text-seibi-ink">{{ $orden->observaciones }}</dd></div>@endif
             </dl>
             <div class="mt-5 border-t border-seibi-border pt-5">
                 <h3 class="text-sm font-semibold text-seibi-ink">Fotografías iniciales</h3>
@@ -108,10 +121,10 @@
                     <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                         @foreach ($recepcionEvidencias as $photo)
                             <a href="{{ route('ordenes.evidencias.show', [$orden, $photo]) }}" target="_blank" rel="noopener" class="overflow-hidden rounded-lg border border-seibi-border bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-seibi-navy">
-                                <img src="{{ route('ordenes.evidencias.show', [$orden, $photo]) }}" alt="{{ $photo->nombre_archivo }}" loading="lazy" class="aspect-[4/3] w-full object-cover">
+                                <img src="{{ route('ordenes.evidencias.show', [$orden, $photo]) }}" alt="{{ $photo->descripcion ?: $photo->nombre_archivo }}" loading="lazy" class="aspect-[4/3] w-full object-cover">
                                 <span class="block px-2 py-2">
-                                    <span class="block truncate text-xs font-medium text-seibi-ink">{{ $photo->nombre_archivo }}</span>
-                                    <span class="mt-0.5 block text-[0.6875rem] text-slate-500">{{ $photo->fecha_creacion?->format('d/m/Y H:i') }} · {{ $photo->usuario?->name ?? 'Usuario no disponible' }}</span>
+                                    <span class="block text-xs font-medium text-seibi-ink">{{ $photo->descripcion ?: 'Sin descripción' }}</span>
+                                    <span class="mt-0.5 block text-[0.6875rem] text-slate-500">{{ \App\Models\Cotizacion::formatForDisplay($photo->fecha_creacion, 'd/m/Y H:i') }} · {{ $photo->usuario?->name ?? 'Usuario no disponible' }}</span>
                                 </span>
                             </a>
                         @endforeach
@@ -146,11 +159,6 @@
                 @endif
             </div>
 
-            @if (session('new_diagnosis_created') && auth()->user()->hasRole('mecanico'))
-                <div class="mb-4 flex justify-end">
-                    <x-ui.button :href="route('diagnosticos.create', $orden)" icon="plus" variant="secondary">Agregar otro hallazgo</x-ui.button>
-                </div>
-            @endif
 
             @if ($diagnosticos->isEmpty())
                 <x-ui.empty-state title="{{ $diagnosisFilters['q'] !== '' || $diagnosisFilters['severidad'] !== '' ? 'Sin resultados para los filtros' : 'Sin hallazgos técnicos' }}" description="{{ $diagnosisFilters['q'] !== '' || $diagnosisFilters['severidad'] !== '' ? 'Prueba con otro título o severidad.' : 'Todavía no se han registrado diagnósticos para esta orden.' }}" icon="clipboard-list" class="min-h-40 px-0 py-5" />
@@ -166,7 +174,7 @@
                             <div class="flex flex-wrap items-start justify-between gap-3">
                                 <div class="min-w-0">
                                     <h3 class="font-semibold text-seibi-ink">{{ $diagnostico->titulo }}</h3>
-                                    <p class="mt-1 text-xs text-slate-500">{{ $diagnostico->usuario?->name ?? 'Usuario' }} · {{ $diagnostico->fecha_diagnostico?->format('d/m/Y H:i') }}</p>
+                                    <p class="mt-1 text-xs text-slate-500">{{ $diagnostico->usuario?->name ?? 'Usuario' }} · {{ \App\Models\Cotizacion::formatForDisplay($diagnostico->fecha_diagnostico, 'd/m/Y H:i') }}</p>
                                 </div>
                                 <div class="flex items-center gap-2">
                                     <x-ui.badge :tone="$tones[$diagnostico->severidad] ?? 'neutral'">{{ ucfirst($diagnostico->severidad) }}</x-ui.badge>
@@ -242,7 +250,7 @@
                             @foreach ($orden->cotizaciones->sortByDesc('fecha_creacion') as $cotizacion)
                                 <tr class="text-sm">
                                     <td class="whitespace-nowrap px-3 py-3 font-semibold text-seibi-ink">{{ $cotizacion->folio }}</td>
-                                    <td class="px-3 py-3"><span class="block font-medium text-seibi-ink">{{ $cotizacion->titulo }}</span><span class="text-xs text-slate-500">{{ ucfirst(str_replace('_', ' ', $cotizacion->tipo)) }}</span></td>
+                                    <td class="px-3 py-3"><span class="block font-medium text-seibi-ink">{{ $cotizacion->titulo }}</span><span class="text-xs text-slate-500">{{ \App\Models\Cotizacion::WORK_TYPE_LABELS[$cotizacion->tipo] ?? $cotizacion->tipo }}</span></td>
                                     <td class="px-3 py-3"><x-ui.badge :tone="$cotizacion->statusTone()">{{ $cotizacion->statusLabel() }}</x-ui.badge>@if($cotizacion->version > 1)<span class="mt-1 block text-xs text-slate-500">Versión {{ $cotizacion->version }}</span>@endif</td>
                                     <td class="whitespace-nowrap px-3 py-3 text-right font-semibold text-seibi-ink">$ {{ number_format((float) $cotizacion->total, 2, '.', ',') }} MXN</td>
                                     <td class="px-3 py-3 text-right"><x-ui.button :href="route('cotizaciones.show', [$orden, $cotizacion])" variant="neutral" size="compact">Consultar</x-ui.button></td>
@@ -282,7 +290,7 @@
             @else
                 <ol class="space-y-4">
                     @foreach($orden->historialEstados as $cambio)
-                        <li class="flex gap-3"><span class="mt-1.5 size-2 shrink-0 rounded-full bg-seibi-navy"></span><div><p class="text-sm font-semibold text-seibi-ink">{{ $statusLabels[$cambio->estado_nuevo] ?? $cambio->estado_nuevo }}</p><p class="mt-1 text-xs text-slate-500">{{ $cambio->usuario?->name ?? 'Sistema' }} · {{ $cambio->fecha_cambio->format('d/m/Y H:i') }}@if($cambio->comentario) · {{ $cambio->comentario }}@endif</p></div></li>
+                        <li class="flex gap-3"><span class="mt-1.5 size-2 shrink-0 rounded-full bg-seibi-navy"></span><div><p class="text-sm font-semibold text-seibi-ink">{{ $statusLabels[$cambio->estado_nuevo] ?? $cambio->estado_nuevo }}</p><p class="mt-1 text-xs text-slate-500">{{ $cambio->usuario?->name ?? 'Sistema' }} · {{ \App\Models\Cotizacion::formatForDisplay($cambio->fecha_cambio, 'd/m/Y H:i') }}@if($cambio->comentario) · {{ $cambio->comentario }}@endif</p></div></li>
                     @endforeach
                 </ol>
             @endif

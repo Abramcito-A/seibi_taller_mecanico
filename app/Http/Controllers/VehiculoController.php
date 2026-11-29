@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Cliente;
 use App\Models\Vehiculo;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class VehiculoController extends Controller
 {
@@ -62,7 +63,7 @@ class VehiculoController extends Controller
             'version' => 'nullable|string|max:100',
             'placas' => 'nullable|string|max:15',
             'numero_serie' => 'nullable|string|max:50',
-            'kilometraje_actual' => 'nullable|integer|min:0',
+            'kilometraje_actual' => 'nullable|integer|min:0|max:2000000',
         ], [
             'id_cliente.required' => 'Debe seleccionar un cliente.',
             'id_cliente.exists' => 'El cliente seleccionado no existe.',
@@ -79,9 +80,10 @@ class VehiculoController extends Controller
             'numero_serie.max' => 'El número de serie no puede exceder 50 caracteres.',
             'kilometraje_actual.integer' => 'El kilometraje debe ser un número entero.',
             'kilometraje_actual.min' => 'El kilometraje no puede ser negativo.',
+            'kilometraje_actual.max' => 'El kilometraje no puede superar 2,000,000 km.',
         ]);
 
-        $vehiculo = Vehiculo::create($validated);
+        $vehiculo = Vehiculo::create($this->normalizeIdentifiers($validated));
 
         return match ($request->input('origen')) {
             'recepcion' => redirect()->route('ordenes.create', ['cliente_id' => $vehiculo->id_cliente])
@@ -137,7 +139,7 @@ class VehiculoController extends Controller
             'version' => 'nullable|string|max:100',
             'placas' => 'nullable|string|max:15',
             'numero_serie' => 'nullable|string|max:50',
-            'kilometraje_actual' => 'nullable|integer|min:0',
+            'kilometraje_actual' => 'nullable|integer|min:0|max:2000000',
         ], [
             'id_cliente.required' => 'Debe seleccionar un cliente.',
             'id_cliente.exists' => 'El cliente seleccionado no existe.',
@@ -154,11 +156,30 @@ class VehiculoController extends Controller
             'numero_serie.max' => 'El número de serie no puede exceder 50 caracteres.',
             'kilometraje_actual.integer' => 'El kilometraje debe ser un número entero.',
             'kilometraje_actual.min' => 'El kilometraje no puede ser negativo.',
+            'kilometraje_actual.max' => 'El kilometraje no puede superar 2,000,000 km.',
         ]);
 
-        $vehiculo->update($validated);
+        $vehiculo->update($this->normalizeIdentifiers($validated));
 
         return redirect()->route('vehiculos.show', $vehiculo)
             ->with('success', 'Vehículo actualizado exitosamente.');
+    }
+
+    /**
+     * Placas y número de serie se guardan en mayúsculas y sin espacios sobrantes para buscarlos y compararlos igual.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function normalizeIdentifiers(array $validated): array
+    {
+        foreach (['placas', 'numero_serie'] as $field) {
+            if (array_key_exists($field, $validated)) {
+                $value = Str::upper(trim((string) $validated[$field]));
+                $validated[$field] = $value === '' ? null : $value;
+            }
+        }
+
+        return $validated;
     }
 }

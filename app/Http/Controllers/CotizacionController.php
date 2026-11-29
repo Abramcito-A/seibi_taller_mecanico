@@ -42,8 +42,18 @@ class CotizacionController extends Controller
         }
         $orden->load(['vehiculo.cliente', 'diagnosticos.usuario']);
 
+        // Recargar, volver atrás o tocar dos veces «Nueva cotización» reutiliza el borrador vacío del mecánico
+        // en lugar de acumular cotizaciones sin conceptos.
         $cotizacion = DB::transaction(function () use ($orden): Cotizacion {
-            return Cotizacion::query()->create([
+            $emptyDraft = $orden->cotizaciones()
+                ->where('estado', 'borrador')
+                ->where('id_usuario', auth()->id())
+                ->whereDoesntHave('detalles')
+                ->lockForUpdate()
+                ->latest('id_cotizacion')
+                ->first();
+
+            return $emptyDraft ?? Cotizacion::query()->create([
                 'id_orden' => $orden->id_orden,
                 'id_usuario' => auth()->id(),
                 'folio' => $this->generateFolio(),
@@ -299,25 +309,28 @@ class CotizacionController extends Controller
      */
     private function editableDetailAttributes(array $detail): array
     {
-        $quantityHundredths = DetalleCotizacion::decimalToHundredths((string) $detail['cantidad']);
+        $type = $detail['tipo_concepto'];
+        // Un servicio se cobra una vez; la cantidad no se toma del formulario.
+        $quantityHundredths = $type === 'servicio' ? 100 : DetalleCotizacion::decimalToHundredths((string) $detail['cantidad']);
         $priceHundredths = DetalleCotizacion::decimalToHundredths((string) $detail['precio_unitario']);
         $quantity = DetalleCotizacion::formatHundredths($quantityHundredths);
         $price = DetalleCotizacion::formatHundredths($priceHundredths);
 
-        return [
-            'tipo_concepto' => $detail['tipo_concepto'],
+        $attributes = [
+            'tipo_concepto' => $type,
             'prioridad' => $detail['prioridad'] ?? null,
             'descripcion' => $detail['descripcion'],
             'cantidad' => $quantity,
             'precio_unitario' => $price,
             'importe' => DetalleCotizacion::formatHundredths(DetalleCotizacion::lineAmountCents($quantity, $price)),
-            'tienda_origen' => $detail['tienda_origen'] ?? null,
-            'marca' => $detail['marca'] ?? null,
-            'fabricante' => $detail['fabricante'] ?? null,
-            'numero_parte' => $detail['numero_parte'] ?? null,
-            'url_origen' => $detail['url_origen'] ?? null,
-            'imagen_url' => $detail['imagen_url'] ?? null,
         ];
+
+        // Marca, número de parte y datos de compra solo describen una refacción.
+        foreach (DetalleCotizacion::PIECE_ONLY_FIELDS as $field) {
+            $attributes[$field] = $type === 'pieza' ? ($detail[$field] ?? null) : null;
+        }
+
+        return $attributes;
     }
 
     /**

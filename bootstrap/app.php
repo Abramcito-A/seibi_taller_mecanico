@@ -1,8 +1,11 @@
 <?php
 
+use App\Http\Middleware\EnsureMechanicIsAssigned;
+use App\Http\Middleware\EnsureSecurityQuestionIsConfigured;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\SetPortalSecurityHeaders;
+use App\Http\Middleware\SetSecurityHeaders;
 use App\Http\Middleware\StartSessionWithoutPrivateUrls;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -26,12 +29,22 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'active' => EnsureUserIsActive::class,
             'role' => EnsureUserHasRole::class,
+            'mechanic.assigned' => EnsureMechanicIsAssigned::class,
+            'security.question' => EnsureSecurityQuestionIsConfigured::class,
             'portal.headers' => SetPortalSecurityHeaders::class,
         ]);
         // El portal de cotizaciones lleva el token en la URL: no debe guardarse como "URL anterior" en la sesión.
         $middleware->replaceInGroup('web', StartSession::class, StartSessionWithoutPrivateUrls::class);
+        // CSP, anti-clickjacking, nosniff y HSTS (en producción con HTTPS) para todas las páginas.
+        $middleware->appendToGroup('web', SetSecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Además de las contraseñas, las respuestas secretas nunca se devuelven al formulario tras un error.
+        $exceptions->dontFlash([
+            'current_password', 'password', 'password_confirmation',
+            'respuesta', 'respuesta_secreta', 'respuesta_secreta_confirmation',
+        ]);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

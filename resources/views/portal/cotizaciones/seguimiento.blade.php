@@ -1,6 +1,7 @@
 @extends('layouts.public')
 @section('title', 'Seguimiento · '.$ordenFolio)
 @section('subtitle', 'Seguimiento de tu reparación')
+@section('footer_hint', 'Si tienes dudas sobre tu reparación, comunícate con el taller.')
 @section('content')
     {{-- Vista de solo lectura. Solo incluye trabajos de la cotización de este enlace y actualizaciones publicadas;
          nunca notas internas, usuarios del taller, precios de compra, proveedores ni identificadores internos. --}}

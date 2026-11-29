@@ -47,7 +47,7 @@
                             <td class="whitespace-nowrap text-sm text-slate-600">{{ $cliente->telefono }}</td>
                             <td class="text-sm text-slate-600">{{ $cliente->correo ?? '—' }}</td>
                             <td><x-ui.badge>{{ $cliente->vehiculos_count ?? $cliente->vehiculos()->count() }}</x-ui.badge></td>
-                            <td class="whitespace-nowrap text-sm text-slate-500">{{ $cliente->fecha_registro ? \Carbon\Carbon::parse($cliente->fecha_registro)->format('d/m/Y') : '—' }}</td>
+                            <td class="whitespace-nowrap text-sm text-slate-500">{{ $cliente->fecha_registro ? \App\Models\Cotizacion::formatForDisplay(\Carbon\Carbon::parse($cliente->fecha_registro), 'd/m/Y') : '—' }}</td>
                             <td>
                                 <div class="flex items-center justify-end gap-3 whitespace-nowrap">
                                     <a href="{{ route('clientes.show', $cliente) }}"

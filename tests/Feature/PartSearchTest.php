@@ -24,6 +24,12 @@ function partSearchUser(string $roleName): User
         ['descripcion' => 'Rol para pruebas de autopartes.'],
     );
 
+    // Un solo mecánico por prueba: es el que la recepción asigna a las órdenes de este archivo.
+    if ($roleName === 'mecanico') {
+        return User::query()->where('id_rol', $role->id_rol)->first()
+            ?? User::factory()->create(['id_rol' => $role->id_rol]);
+    }
+
     return User::factory()->create(['id_rol' => $role->id_rol]);
 }
 
@@ -39,7 +45,7 @@ function partSearchOrder(): OrdenServicio
     ]);
     $mechanic = partSearchUser('mecanico');
 
-    $order = OrdenServicio::factory()->create([
+    $order = OrdenServicio::factory()->assignedTo(partSearchUser('mecanico'))->create([
         'id_vehiculo' => $vehiculo->id_vehiculo,
         'id_usuario' => $mechanic->id,
     ]);
@@ -999,7 +1005,7 @@ function toyotaCorollaOrder(string $version = 'Trim: LE'): OrdenServicio
         'version' => $version,
     ]);
 
-    return OrdenServicio::factory()->create([
+    return OrdenServicio::factory()->assignedTo(partSearchUser('mecanico'))->create([
         'id_vehiculo' => $vehiculo->id_vehiculo,
         'id_usuario' => partSearchUser('mecanico')->id,
     ]);

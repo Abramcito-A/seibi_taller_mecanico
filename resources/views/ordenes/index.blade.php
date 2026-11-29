@@ -3,7 +3,8 @@
 @section('title', 'Órdenes de servicio')
 
 @section('content')
-    <x-ui.page-header title="Órdenes de servicio" description="Consulta las recepciones y el estado actual de cada vehículo.">
+    @php $isMechanic = auth()->user()->hasRole('mecanico'); @endphp
+    <x-ui.page-header :title="$isMechanic ? 'Mis órdenes' : 'Órdenes de servicio'" :description="$isMechanic ? 'Vehículos que la recepción te asignó.' : 'Consulta las recepciones y el estado actual de cada vehículo.'">
         @if (auth()->user()->hasRole('recepcionista'))
             <x-slot:actions><x-ui.button :href="route('ordenes.create')" icon="plus">Nueva recepción</x-ui.button></x-slot:actions>
         @endif
@@ -43,7 +44,7 @@
                             <th scope="col">Ingreso</th>
                             <th scope="col">Cliente</th>
                             <th scope="col">Vehículo</th>
-                            <th scope="col">Kilometraje</th>
+                            <th scope="col">Mecánico</th>
                             <th scope="col">Estado</th>
                             <th scope="col" class="text-right">Acción</th>
                         </tr>
@@ -52,10 +53,10 @@
                         @foreach ($ordenes as $orden)
                             <tr>
                                 <td><a href="{{ route('ordenes.show', $orden) }}" class="font-semibold text-seibi-navy hover:underline">{{ $orden->folio }}</a></td>
-                                <td class="whitespace-nowrap text-sm text-slate-600">{{ $orden->fecha_ingreso->format('d/m/Y H:i') }}</td>
+                                <td class="whitespace-nowrap text-sm text-slate-600">{{ \App\Models\Cotizacion::formatForDisplay($orden->fecha_ingreso, 'd/m/Y H:i') }}</td>
                                 <td class="text-sm text-slate-600">{{ $orden->vehiculo->cliente->nombre }} {{ $orden->vehiculo->cliente->apellido }}</td>
                                 <td class="text-sm text-slate-600">{{ $orden->vehiculo->marca }} {{ $orden->vehiculo->modelo }} <span class="text-slate-500">{{ $orden->vehiculo->placas }}</span></td>
-                                <td class="whitespace-nowrap text-sm text-slate-600">{{ $orden->kilometraje_ingreso === null ? '—' : number_format($orden->kilometraje_ingreso).' km' }}</td>
+                                <td class="whitespace-nowrap text-sm {{ $orden->mecanico ? 'text-slate-600' : 'font-semibold text-status-pending' }}">{{ $orden->mecanico?->name ?? 'Sin asignar' }}</td>
                                 <td><x-ui.badge :tone="$statusTones[$orden->estado] ?? 'neutral'">{{ $statusLabels[$orden->estado] ?? $orden->estado }}</x-ui.badge></td>
                                 <td class="text-right"><a href="{{ route('ordenes.show', $orden) }}" class="text-sm font-semibold text-seibi-navy hover:underline">Abrir expediente</a></td>
                             </tr>

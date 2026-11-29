@@ -20,14 +20,10 @@ test('visitors cannot access customer or vehicle records', function (string $pat
     'vehicles' => '/vehiculos',
 ]);
 
-test('valid credentials authenticate active staff and redirect to the dashboard', function () {
+test('valid credentials plus the second factor authenticate active staff and redirect to the dashboard', function () {
     $user = createStaffUser();
 
-    $this->post(route('login.store'), [
-        'email' => $user->email,
-        'password' => 'password',
-    ])
-        ->assertRedirect(route('dashboard'));
+    signInWithTwoFactor($this, $user)->assertRedirect(route('dashboard'));
 
     $this->assertAuthenticatedAs($user);
 });
@@ -162,11 +158,7 @@ test('role middleware allows the requested role and denies other roles', functio
 test('login never redirects to an external intended destination', function () {
     $user = createStaffUser();
 
-    $this->withSession(['url.intended' => 'https://evil.example/collect'])
-        ->post(route('login.store'), [
-            'email' => $user->email,
-            'password' => 'password',
-        ])
+    signInWithTwoFactor($this->withSession(['url.intended' => 'https://evil.example/collect']), $user)
         ->assertRedirect(route('dashboard'));
 });
 

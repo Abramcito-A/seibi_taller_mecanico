@@ -26,6 +26,29 @@ class DetalleCotizacion extends Model
 
     public const CONCEPT_TYPES = ['pieza', 'servicio', 'mano_obra', 'otro'];
 
+    /** @var array<string, string> */
+    public const CONCEPT_TYPE_LABELS = [
+        'pieza' => 'Pieza (refacción)',
+        'servicio' => 'Servicio',
+        'mano_obra' => 'Mano de obra',
+        'otro' => 'Otro',
+    ];
+
+    /**
+     * Etiquetas del formulario según el tipo de concepto.
+     *
+     * @var array<string, array{descripcion: string, precio: string, placeholder: string}>
+     */
+    public const CONCEPT_FIELD_LABELS = [
+        'pieza' => ['descripcion' => 'Refacción', 'precio' => 'Precio unitario', 'placeholder' => 'Ej. Balatas delanteras'],
+        'servicio' => ['descripcion' => 'Servicio', 'precio' => 'Precio del servicio', 'placeholder' => 'Ej. Alineación y balanceo'],
+        'mano_obra' => ['descripcion' => 'Trabajo', 'precio' => 'Tarifa por hora', 'placeholder' => 'Ej. Cambio de balatas'],
+        'otro' => ['descripcion' => 'Descripción', 'precio' => 'Precio unitario', 'placeholder' => 'Ej. Material de limpieza'],
+    ];
+
+    /** Datos que identifican y ubican la compra de una refacción; solo aplican a piezas. */
+    public const PIECE_ONLY_FIELDS = ['marca', 'numero_parte', 'tienda_origen', 'fabricante', 'url_origen', 'imagen_url'];
+
     /**
      * Clasificación que asigna el mecánico a cada concepto; obligatoria al enviar la cotización al cliente.
      *

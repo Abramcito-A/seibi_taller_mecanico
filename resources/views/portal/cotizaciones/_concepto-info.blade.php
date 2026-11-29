@@ -34,10 +34,16 @@
         @if ($priority)
             <p class="mt-1 text-xs leading-5 text-slate-500">{{ $priority['description'] }}</p>
         @endif
-        <dl class="mt-2 grid grid-cols-3 gap-2 text-xs">
-            <div><dt class="text-slate-500">{{ $isLabor ? 'Horas' : 'Cantidad' }}</dt><dd class="font-medium text-seibi-ink">{{ $quantity }}</dd></div>
-            <div><dt class="text-slate-500">Precio unitario</dt><dd class="font-medium text-seibi-ink">$ {{ number_format((float) $detail->precio_unitario, 2, '.', ',') }}</dd></div>
-            <div class="text-right"><dt class="text-slate-500">Importe</dt><dd class="text-sm font-bold text-seibi-ink">$ {{ number_format((float) $detail->importe, 2, '.', ',') }}</dd></div>
-        </dl>
+        @if ($detail->tipo_concepto === 'servicio')
+            <dl class="mt-2 text-xs">
+                <div class="text-right"><dt class="text-slate-500">Precio del servicio</dt><dd class="text-sm font-bold text-seibi-ink">$ {{ number_format((float) $detail->importe, 2, '.', ',') }}</dd></div>
+            </dl>
+        @else
+            <dl class="mt-2 grid grid-cols-3 gap-2 text-xs">
+                <div><dt class="text-slate-500">{{ $isLabor ? 'Horas' : 'Cantidad' }}</dt><dd class="font-medium text-seibi-ink">{{ $quantity }}</dd></div>
+                <div><dt class="text-slate-500">{{ $isLabor ? 'Tarifa por hora' : 'Precio unitario' }}</dt><dd class="font-medium text-seibi-ink">$ {{ number_format((float) $detail->precio_unitario, 2, '.', ',') }}</dd></div>
+                <div class="text-right"><dt class="text-slate-500">Importe</dt><dd class="text-sm font-bold text-seibi-ink">$ {{ number_format((float) $detail->importe, 2, '.', ',') }}</dd></div>
+            </dl>
+        @endif
     </div>
 </div>

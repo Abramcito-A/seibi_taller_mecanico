@@ -25,6 +25,7 @@
                             <th class="px-4 py-3 text-left text-xs font-semibold uppercase text-slate-500">Correo</th>
                             <th class="px-4 py-3 text-left text-xs font-semibold uppercase text-slate-500">Rol</th>
                             <th class="px-4 py-3 text-left text-xs font-semibold uppercase text-slate-500">Estado</th>
+                            <th class="px-4 py-3 text-left text-xs font-semibold uppercase text-slate-500">Recuperación</th>
                             <th class="px-4 py-3"></th>
                         </tr>
                     </thead>
@@ -36,6 +37,13 @@
                                 <td class="px-4 py-3 text-sm text-slate-600">{{ ucfirst($user->role?->nombre ?? 'Sin rol') }}</td>
                                 <td class="px-4 py-3">
                                     <x-ui.badge :tone="$user->activo ? 'success' : 'neutral'">{{ $user->activo ? 'Activo' : 'Inactivo' }}</x-ui.badge>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <div class="flex flex-wrap gap-1">
+                                        <x-ui.badge tone="success">Correo</x-ui.badge>
+                                        <x-ui.badge :tone="$user->smsRecipient() ? 'success' : 'neutral'">{{ $user->smsRecipient() ? 'SMS' : 'Sin celular' }}</x-ui.badge>
+                                        <x-ui.badge :tone="$user->hasSecurityQuestion() ? 'success' : 'pending'">{{ $user->hasSecurityQuestion() ? 'Pregunta' : 'Pregunta pendiente' }}</x-ui.badge>
+                                    </div>
                                 </td>
                                 <td class="px-4 py-3">
                                     <div class="flex justify-end gap-2">
