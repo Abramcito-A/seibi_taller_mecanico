@@ -12,7 +12,7 @@ set -euo pipefail
 APP_DIR=/var/www/seibi
 RELEASE="${1:?Indica la carpeta de la versión a activar}"
 KEEP_RELEASES=5
-PHP_FPM=php8.4-fpm
+PHP_FPM="$(cat "$APP_DIR/shared/php-fpm-service" 2>/dev/null || echo php8.5-fpm)"
 
 log() { printf '==> %s\n' "$*"; }
 

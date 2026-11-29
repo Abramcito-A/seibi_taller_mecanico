@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 #
-# Aprovisionamiento inicial de SEIBI en un VPS Ubuntu 24.04 (Hetzner Cloud). Se ejecuta UNA vez, como root:
+# Aprovisionamiento inicial de SEIBI en un VPS Ubuntu 24.04 o 26.04 (Hetzner Cloud). Se ejecuta UNA vez, como root:
 #
 #   DOMAIN=seibi.ejemplo.com CERTBOT_EMAIL=admin@ejemplo.com DEPLOY_PUBLIC_KEY="ssh-ed25519 AAAA... github-actions" \
 #     bash provision.sh
 #
-# Deja instalado y configurado: Nginx, PHP 8.4-FPM, MySQL 8, HTTPS con Let's Encrypt, firewall, fail2ban, swap,
+# Deja instalado y configurado: Nginx, PHP-FPM (8.5 en Ubuntu 26.04; 8.4 desde la PPA de Ondřej en 24.04), MySQL 8, HTTPS con Let's Encrypt, firewall, fail2ban, swap,
 # actualizaciones de seguridad automáticas, el usuario «deploy» que recibe los despliegues y el cron del programador.
 # El .env de producción se genera en /var/www/seibi/shared/.env con APP_KEY y contraseña de base de datos aleatorias;
 # ningún secreto se imprime en pantalla.
@@ -17,7 +17,8 @@ DEPLOY_PUBLIC_KEY="${DEPLOY_PUBLIC_KEY:-}"
 
 APP_DIR=/var/www/seibi
 APP_USER=deploy
-PHP_VERSION=8.4
+# Ubuntu 26.04 trae PHP 8.5 en sus repositorios; en versiones anteriores se usa la PPA de Ondřej con PHP_VERSION=8.4.
+PHP_VERSION="${PHP_VERSION:-8.5}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export DEBIAN_FRONTEND=noninteractive
 
@@ -42,8 +43,10 @@ if ! swapon --show | grep -q '/swapfile'; then
 fi
 
 log "PHP ${PHP_VERSION}, Nginx, MySQL y Certbot"
-add-apt-repository -y ppa:ondrej/php
-apt-get update -q
+if ! apt-cache show "php${PHP_VERSION}-fpm" >/dev/null 2>&1; then
+    add-apt-repository -y ppa:ondrej/php
+    apt-get update -q
+fi
 apt-get install -yq nginx mysql-server certbot python3-certbot-nginx \
     "php${PHP_VERSION}-fpm" "php${PHP_VERSION}-cli" "php${PHP_VERSION}-mysql" "php${PHP_VERSION}-mbstring" \
     "php${PHP_VERSION}-xml" "php${PHP_VERSION}-curl" "php${PHP_VERSION}-zip" "php${PHP_VERSION}-gd" \
@@ -101,6 +104,9 @@ install -m 644 "$SCRIPT_DIR/php/99-seibi.ini" "/etc/php/${PHP_VERSION}/fpm/conf.
 install -m 644 "$SCRIPT_DIR/php/99-seibi.ini" "/etc/php/${PHP_VERSION}/cli/conf.d/99-seibi.ini"
 install -m 644 "$SCRIPT_DIR/php/seibi-pool.conf" "/etc/php/${PHP_VERSION}/fpm/pool.d/seibi.conf"
 systemctl restart "php${PHP_VERSION}-fpm"
+# Los scripts de despliegue leen aquí qué servicio de PHP-FPM recargar.
+echo "php${PHP_VERSION}-fpm" > "$APP_DIR/shared/php-fpm-service"
+chown "$APP_USER:www-data" "$APP_DIR/shared/php-fpm-service"
 
 log "Nginx para ${DOMAIN}"
 sed "s|__DOMAIN__|${DOMAIN}|g" "$SCRIPT_DIR/nginx/seibi.conf" > /etc/nginx/sites-available/seibi.conf

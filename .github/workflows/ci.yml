@@ -17,8 +17,13 @@ concurrency:
 
 jobs:
   tests:
-    name: Pruebas, formato y compilación
+    name: Pruebas, formato y compilación (PHP ${{ matrix.php }})
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # 8.4 es la versión de desarrollo local; 8.5 es la del servidor (Ubuntu 26.04).
+        php: ['8.4', '8.5']
     timeout-minutes: 20
 
     services:
@@ -39,10 +44,10 @@ jobs:
       - name: Obtener el código
         uses: actions/checkout@v4
 
-      - name: PHP 8.4
+      - name: PHP ${{ matrix.php }}
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: ${{ matrix.php }}
           extensions: mbstring, pdo_mysql, intl, gd, zip, bcmath
           coverage: none
 

@@ -1941,7 +1941,7 @@ En el servidor, el programador de tareas requiere una entrada de cron:
 
 ### 31.7. Despliegue a Producción (VPS Hetzner)
 
-**Infraestructura:** un VPS de Hetzner Cloud (plan CX22: 2 vCPU, 4 GB de RAM y 40 GB de disco, con Ubuntu 24.04) que contiene Nginx, PHP 8.4-FPM, MySQL 8 y HTTPS con Let's Encrypt. Todo lo del servidor está versionado en `deploy/`:
+**Infraestructura:** un VPS de Hetzner Cloud en Hillsboro, EE. UU. (3 vCPU, 4 GB de RAM y 75 GB de disco, con Ubuntu 26.04) que contiene Nginx, PHP 8.5-FPM, MySQL 8.4 y HTTPS con Let's Encrypt. La CI prueba en PHP 8.4 (desarrollo local) y 8.5 (servidor). Todo lo del servidor está versionado en `deploy/`:
 
 | Archivo | Función |
 | :--- | :--- |

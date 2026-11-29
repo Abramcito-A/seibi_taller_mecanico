@@ -11,7 +11,7 @@
 set -euo pipefail
 
 APP_DIR=/var/www/seibi
-PHP_FPM=php8.4-fpm
+PHP_FPM="$(cat "$APP_DIR/shared/php-fpm-service" 2>/dev/null || echo php8.5-fpm)"
 CURRENT="$(readlink -f "$APP_DIR/current")"
 
 if [[ $# -ge 1 ]]; then
