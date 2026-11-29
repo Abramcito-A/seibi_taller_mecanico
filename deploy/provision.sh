@@ -47,10 +47,17 @@ if ! apt-cache show "php${PHP_VERSION}-fpm" >/dev/null 2>&1; then
     add-apt-repository -y ppa:ondrej/php
     apt-get update -q
 fi
-apt-get install -yq nginx mysql-server certbot python3-certbot-nginx \
-    "php${PHP_VERSION}-fpm" "php${PHP_VERSION}-cli" "php${PHP_VERSION}-mysql" "php${PHP_VERSION}-mbstring" \
-    "php${PHP_VERSION}-xml" "php${PHP_VERSION}-curl" "php${PHP_VERSION}-zip" "php${PHP_VERSION}-gd" \
-    "php${PHP_VERSION}-intl" "php${PHP_VERSION}-bcmath" "php${PHP_VERSION}-opcache"
+PHP_PACKAGES=()
+for extension in fpm cli mysql mbstring xml curl zip gd intl bcmath opcache; do
+    # Desde PHP 8.5 OPcache viene integrado y ya no existe como paquete aparte.
+    if apt-cache show "php${PHP_VERSION}-${extension}" >/dev/null 2>&1; then
+        PHP_PACKAGES+=("php${PHP_VERSION}-${extension}")
+    elif [[ "$extension" != opcache ]]; then
+        echo "No existe el paquete php${PHP_VERSION}-${extension}." >&2
+        exit 1
+    fi
+done
+apt-get install -yq nginx mysql-server certbot python3-certbot-nginx "${PHP_PACKAGES[@]}"
 
 log "Usuario «${APP_USER}» para los despliegues"
 if ! id "$APP_USER" &>/dev/null; then
@@ -117,6 +124,7 @@ if [[ ! -e "$APP_DIR/current" ]]; then
     install -d -o "$APP_USER" -g www-data "$APP_DIR/releases/placeholder/public"
     echo '<!doctype html><title>SEIBI</title><p>Servidor listo; esperando el primer despliegue.</p>' \
         > "$APP_DIR/releases/placeholder/public/index.html"
+    chown -R "$APP_USER:www-data" "$APP_DIR/releases/placeholder"
     ln -sfn "$APP_DIR/releases/placeholder" "$APP_DIR/current"
 fi
 nginx -t

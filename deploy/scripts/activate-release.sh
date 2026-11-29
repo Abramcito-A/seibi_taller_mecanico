@@ -66,6 +66,6 @@ find "$APP_DIR/releases" -mindepth 1 -maxdepth 1 -type d ! -name placeholder -pr
     | while read -r old; do
         [[ "$old" == "$(readlink -f "$APP_DIR/current")" ]] || rm -rf "$old"
     done
-rm -rf "$APP_DIR/releases/placeholder"
+rm -rf "$APP_DIR/releases/placeholder" 2>/dev/null || echo "Aviso: no se pudo borrar la página temporal (releases/placeholder)." >&2
 
 log "Versión activa: $(basename "$RELEASE")"
