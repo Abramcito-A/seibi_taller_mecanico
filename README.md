@@ -2110,8 +2110,8 @@ El estado de la Rúbrica 4 está en la [Sección 36](#36-estado-de-cumplimiento-
 | Pruebas de seguridad | ✅ | Matriz OWASP y `SecurityInjectionTest` |
 | Documentación de casos de prueba | ✅ | `CASOS_DE_PRUEBA.md` |
 | Registro de defectos | ✅ | `REGISTRO_DE_DEFECTOS.md` |
-| CI/CD | ⚠️ | Workflows listos; falta configurar los secretos de despliegue en GitHub y la primera ejecución con capturas |
-| Proceso de liberación | ⚠️ | Documentado; falta publicar el tag `v1.0.0` y su Release en GitHub |
+| CI/CD | ⚠️ | Workflows listos y secretos del ambiente `production` configurados; falta la primera ejecución con capturas (GitHub Actions está detenido por un bloqueo de facturación de la cuenta) |
+| Proceso de liberación | ⚠️ | Tag `v1.0.0` publicado; la versión en producción corresponde a ese código. Falta crear el Release en GitHub |
 | Despliegue en producción | ✅ | https://seibi.sbs |
 | Monitoreo y logging | ⚠️ | Bitácoras activas; falta dar de alta el monitor externo de disponibilidad |
 | Manual de usuario | ✅ | `MANUAL_USUARIO.md` |
