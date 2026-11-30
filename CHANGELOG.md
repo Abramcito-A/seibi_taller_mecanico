@@ -16,9 +16,6 @@ Cada versión se publica con un tag `vX.Y.Z`; el tag dispara el despliegue a pro
 - Reporte de cobertura de pruebas (PCOV) en la CI.
 - Plan de pruebas, 34 casos de prueba documentados, registro de 27 defectos y manual de usuario actualizado.
 
-### Seguridad
-- Las URLs usan un identificador público aleatorio (ULID) en lugar del número consecutivo de cada registro: `/ordenes/01jdq8z3m4x7k2p9v6t5r0wcyh` en vez de `/ordenes/7`. Las URLs numéricas anteriores dejan de funcionar.
-
 ## [1.0.0] - 2026-11-30
 
 Primera versión en producción.
@@ -34,6 +31,9 @@ Primera versión en producción.
 - Mis sesiones: lista de dispositivos, cierre remoto y cierre automático al cambiar la contraseña.
 - Bitácora de seguridad (`storage/logs/security-*.log`) y cabeceras de seguridad en todas las páginas.
 - CI/CD con GitHub Actions y despliegue en un VPS de Hetzner con versiones atómicas y rollback.
+
+### Seguridad
+- Las URLs usan un identificador público aleatorio (ULID) en lugar del número consecutivo de cada registro: `/ordenes/01jdq8z3m4x7k2p9v6t5r0wcyh` en vez de `/ordenes/7`. Las URLs numéricas anteriores dejan de funcionar.
 
 ### Corregido
 - Fechas y horas consistentes: MySQL guarda en UTC y la interfaz muestra la hora de Monterrey.
