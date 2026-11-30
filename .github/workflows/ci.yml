@@ -49,7 +49,8 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           extensions: mbstring, pdo_mysql, intl, gd, zip, bcmath
-          coverage: none
+          # La cobertura se mide una sola vez (PHP 8.4) con PCOV, el controlador más rápido.
+          coverage: ${{ matrix.php == '8.4' && 'pcov' || 'none' }}
 
       - name: Node 22
         uses: actions/setup-node@v4
@@ -80,4 +81,26 @@ jobs:
         run: vendor/bin/pint --test
 
       - name: Pruebas automatizadas
+        if: matrix.php != '8.4'
         run: php artisan test --compact
+
+      - name: Pruebas automatizadas con cobertura
+        if: matrix.php == '8.4'
+        run: |
+          set -o pipefail
+          php artisan test --coverage --coverage-html=coverage-report --coverage-clover=coverage-report/clover.xml | tee coverage.txt
+          {
+            echo '## Cobertura de pruebas (PHP 8.4)'
+            echo '```'
+            grep -E 'Total:|Tests:|Duration:' coverage.txt || tail -n 5 coverage.txt
+            echo '```'
+            echo 'El reporte HTML completo está en el artefacto «reporte-de-cobertura».'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publicar el reporte de cobertura
+        if: matrix.php == '8.4' && always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-de-cobertura
+          path: coverage-report
+          retention-days: 30
