@@ -10,6 +10,12 @@ Cada versión se publica con un tag `vX.Y.Z`; el tag dispara el despliegue a pro
 
 ## [Sin publicar]
 
+### Agregado
+- Prueba automatizada del flujo completo (recepción → diagnóstico → cotización → autorización del cliente → reparación → listo para entrega).
+- Pruebas de seguridad de XSS, inyección SQL y CSRF.
+- Reporte de cobertura de pruebas (PCOV) en la CI.
+- Plan de pruebas, 34 casos de prueba documentados, registro de 27 defectos y manual de usuario actualizado.
+
 ### Seguridad
 - Las URLs usan un identificador público aleatorio (ULID) en lugar del número consecutivo de cada registro: `/ordenes/01jdq8z3m4x7k2p9v6t5r0wcyh` en vez de `/ordenes/7`. Las URLs numéricas anteriores dejan de funcionar.
 

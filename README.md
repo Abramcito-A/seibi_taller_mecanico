@@ -158,8 +158,19 @@
     - [31.4. Ejecución Local y Pruebas en Celular](#314-ejecución-local-y-pruebas-en-celular)
     - [31.5. Pruebas Automatizadas](#315-pruebas-automatizadas)
     - [31.6. Comandos de Mantenimiento y Tareas Programadas](#316-comandos-de-mantenimiento-y-tareas-programadas)
-    - [31.7. Despliegue a Producción](#317-despliegue-a-producción)
+    - [31.7. Despliegue a Producción (VPS Hetzner)](#317-despliegue-a-producción-vps-hetzner)
+    - [31.8. Integración y Despliegue Continuos (GitHub Actions)](#318-integración-y-despliegue-continuos-github-actions)
+    - [31.9. Proceso de Liberación (Release)](#319-proceso-de-liberación-release)
+    - [31.10. Monitoreo y Registros](#3110-monitoreo-y-registros)
 32. [Estado de Cumplimiento y Pendientes](#32-estado-de-cumplimiento-y-pendientes)
+
+---
+
+### 📌 [Rúbrica 4](#rúbrica-4)
+33. [Pruebas: Plan, Casos, Seguridad y Defectos](#33-pruebas-plan-casos-seguridad-y-defectos)
+34. [Producción, Liberación y Monitoreo](#34-producción-liberación-y-monitoreo)
+35. [Manual de Usuario](#35-manual-de-usuario)
+36. [Estado de Cumplimiento de la Rúbrica 4](#36-estado-de-cumplimiento-de-la-rúbrica-4)
 
 ---
 
@@ -1918,6 +1929,8 @@ php artisan test --compact tests/Unit    # solo unitarias (sin base de datos)
 | `UserManagementTest` | Alta de usuarios con celular, primer acceso con pregunta secreta y reactivación por el administrador. |
 | `UserSessionTest` | Mis sesiones, cierre remoto y cierre automático al cambiar la contraseña o desactivar la cuenta. |
 | `SecurityHeadersTest` | Cabeceras de seguridad del panel y del portal, y HSTS en producción. |
+| `FlujoCompletoTest` | Caso de uso principal de punta a punta: recepción, diagnóstico, cotización, autorización del cliente en el portal, reparación y vehículo listo. |
+| `SecurityInjectionTest` | XSS guardado en el panel y en el portal, inyección SQL en buscadores, login y rutas, y CSRF. |
 | `PublicRouteKeysTest` | URLs con ULID, 404 para el número anterior y para ULID inexistentes, y búsqueda de clientes sin exponer el número. |
 | `SecurityAuditLogTest` | Bitácora de seguridad: contraseñas rechazadas, accesos completados y códigos rechazados, sin datos sensibles. |
 | `RoleAccessTest` | Permisos por rol y navegación. |
@@ -1927,7 +1940,7 @@ php artisan test --compact tests/Unit    # solo unitarias (sin base de datos)
 | `PartSearchTest` | Buscador, normalización de ofertas y agregado a la cotización. |
 | `FallaComunTest` | Catálogo de fallas comunes. |
 
-**Estado actual:** 460 pruebas (187 unitarias y 273 de funcionalidad) y 1,544 verificaciones, todas aprobadas. El detalle de cada archivo, las convenciones y los pendientes están en [`PRUEBAS.md`](PRUEBAS.md). El manual de operación por rol está en [`MANUAL_USUARIO.md`](MANUAL_USUARIO.md).
+**Estado actual:** 485 pruebas (187 unitarias y 298 de funcionalidad) y 1,655 verificaciones, todas aprobadas. El detalle de cada archivo, las convenciones y los pendientes están en [`PRUEBAS.md`](PRUEBAS.md). El manual de operación por rol está en [`MANUAL_USUARIO.md`](MANUAL_USUARIO.md).
 
 ### 31.6. Comandos de Mantenimiento y Tareas Programadas
 | Comando | Función |
@@ -1978,7 +1991,7 @@ Después se completan en `/var/www/seibi/shared/.env` los datos de correo (Brevo
 ### 31.8. Integración y Despliegue Continuos (GitHub Actions)
 ```mermaid
 flowchart LR
-    PR[Pull Request] --> CI[CI: Pint + build + 460 pruebas en MySQL]
+    PR[Pull Request] --> CI[CI: Pint + build + 485 pruebas en MySQL]
     CI -->|aprobado y combinado| MAIN[main]
     MAIN --> TAG[Tag vX.Y.Z]
     TAG --> CI2[CI completa]
@@ -2047,3 +2060,58 @@ Consulta rápida en el servidor: `tail -f /var/www/seibi/shared/storage/logs/sec
 | Seguridad y buenas prácticas | ✅ OWASP Top 10, cabeceras de seguridad y límites de intentos | 28 |
 | Metodología y riesgos por sprint | ✅ Documentado; falta adjuntar capturas del tablero Kanban | 30 |
 | Repositorio y README técnico | ✅ Documentado | 31 |
+
+El estado de la Rúbrica 4 está en la [Sección 36](#36-estado-de-cumplimiento-de-la-rúbrica-4).
+
+---
+
+<a id="rubrica-4"></a>
+# Rúbrica 4
+
+> [!NOTE]
+> **Pruebas, liberación y producción.** SEIBI está en producción en **https://seibi.sbs**. Esta sección reúne la evidencia de cada criterio de la Unidad 4; el detalle está en los documentos enlazados.
+
+## 33. Pruebas: Plan, Casos, Seguridad y Defectos
+
+| Documento | Contenido |
+| :--- | :--- |
+| [`PRUEBAS.md`](PRUEBAS.md) | **Plan de pruebas:** objetivos, alcance, estrategia, ambientes, herramientas, responsables, criterios de entrada, aceptación y salida, pruebas unitarias, de integración, E2E y de seguridad, y verificación de las pruebas. |
+| [`CASOS_DE_PRUEBA.md`](CASOS_DE_PRUEBA.md) | **34 casos de prueba** con ID, descripción, precondiciones, pasos, resultado esperado, resultado obtenido, estado y prueba automatizada relacionada. |
+| [`REGISTRO_DE_DEFECTOS.md`](REGISTRO_DE_DEFECTOS.md) | **27 defectos** con severidad, pasos para reproducir, causa, estado y resolución (23 corregidos o resueltos y 4 mejoras abiertas, ninguna de severidad Alta). |
+
+| Tipo de prueba | Evidencia |
+| :--- | :--- |
+| **Unitarias** | 187 pruebas en `tests/Unit` (modelos y servicios, sin base de datos). Cobertura medida con PCOV en la CI: artefacto «reporte-de-cobertura». |
+| **Integración** | 298 pruebas en `tests/Feature` que atraviesan rutas, middleware, validación, servicios y MySQL real. |
+| **Funcionales / E2E** | `FlujoCompletoTest` (caso de uso principal completo, tres roles y portal del cliente) y la simulación manual en navegador real, en escritorio y celular ([PRUEBAS.md §10](PRUEBAS.md#10-pruebas-de-integración-y-funcionales-e2e)). |
+| **Seguridad** | Matriz OWASP en [PRUEBAS.md §11](PRUEBAS.md#11-pruebas-de-seguridad): autenticación, MFA, recuperación, autorización, sesiones, ULID, XSS, inyección SQL, CSRF, tokens, cabeceras y bitácora. |
+
+## 34. Producción, Liberación y Monitoreo
+
+| Criterio | Implementación | Sección |
+| :--- | :--- | :---: |
+| **Despliegue en producción** | VPS de Hetzner (Ubuntu 26.04, PHP 8.5, MySQL 8.4) en **https://seibi.sbs**, con certificado de Let's Encrypt para el dominio y `www`, firewall, fail2ban, SSH solo con llave y respaldo diario de la base. | [31.7](#317-despliegue-a-producción-vps-hetzner) |
+| **CI/CD** | GitHub Actions: CI (Pint, build y pruebas en PHP 8.4 y 8.5, con cobertura) en cada PR; despliegue por SSH al publicar un tag, con cambio atómico de versión, comprobación de `/up` y regreso automático si falla. | [31.8](#318-integración-y-despliegue-continuos-github-actions) |
+| **Proceso de liberación** | Versionado semántico, [`CHANGELOG.md`](CHANGELOG.md), checklist de release, estrategia de despliegue y plan de rollback (automático y manual). | [31.9](#319-proceso-de-liberación-release) |
+| **Monitoreo y logging** | Registro de la aplicación (14 días), bitácora de seguridad (90 días), registros de Nginx, salud en `/up`, monitor externo de disponibilidad y métricas de Hetzner. | [31.10](#3110-monitoreo-y-registros) |
+
+## 35. Manual de Usuario
+
+[`MANUAL_USUARIO.md`](MANUAL_USUARIO.md) explica el uso por rol (recepcionista, mecánico, cliente y administrador): inicio de sesión con código de verificación, primer acceso con pregunta secreta, recuperación de contraseña por los cuatro métodos, Mis sesiones, fotos con la cámara, el flujo completo de una orden, los estados del sistema y las preguntas frecuentes. Las credenciales de prueba se entregan por un medio privado ([§11 del manual](MANUAL_USUARIO.md#11-credenciales-de-prueba)).
+
+## 36. Estado de Cumplimiento de la Rúbrica 4
+
+| Criterio | Estado | Evidencia |
+| :--- | :---: | :--- |
+| Plan de pruebas | ✅ | `PRUEBAS.md` |
+| Pruebas unitarias | ✅ | 187 pruebas; reporte de cobertura en la CI |
+| Pruebas de integración | ✅ | 298 pruebas con MySQL real |
+| Pruebas funcionales / E2E | ✅ | `FlujoCompletoTest` y simulación en navegador |
+| Pruebas de seguridad | ✅ | Matriz OWASP y `SecurityInjectionTest` |
+| Documentación de casos de prueba | ✅ | `CASOS_DE_PRUEBA.md` |
+| Registro de defectos | ✅ | `REGISTRO_DE_DEFECTOS.md` |
+| CI/CD | ⚠️ | Workflows listos; falta configurar los secretos de despliegue en GitHub y la primera ejecución con capturas |
+| Proceso de liberación | ⚠️ | Documentado; falta publicar el tag `v1.0.0` y su Release en GitHub |
+| Despliegue en producción | ✅ | https://seibi.sbs |
+| Monitoreo y logging | ⚠️ | Bitácoras activas; falta dar de alta el monitor externo de disponibilidad |
+| Manual de usuario | ✅ | `MANUAL_USUARIO.md` |

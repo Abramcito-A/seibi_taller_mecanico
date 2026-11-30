@@ -1,6 +1,6 @@
 # 📘 Manual de Usuario — SEIBI
 
-**Versión 1.0 (borrador)** · Sistema de Gestión de Taller Mecánico
+**Versión 1.0** · Sistema de Gestión de Taller Mecánico · **https://seibi.sbs**
 
 Este manual explica cómo usar SEIBI en el trabajo diario del taller. Está organizado por rol: cada persona puede ir directamente a la sección de lo que le toca hacer.
 
@@ -20,6 +20,7 @@ Este manual explica cómo usar SEIBI en el trabajo diario del taller. Está orga
 8. [Administrador](#8-administrador)
 9. [Estados del sistema](#9-estados-del-sistema)
 10. [Preguntas frecuentes y mensajes comunes](#10-preguntas-frecuentes-y-mensajes-comunes)
+11. [Credenciales de prueba](#11-credenciales-de-prueba)
 
 ---
 
@@ -42,7 +43,9 @@ SEIBI es una plataforma web para talleres mecánicos que reúne en un solo lugar
 
 - Una computadora, tableta o celular con conexión a internet.
 - Un navegador actualizado (Chrome, Edge, Firefox o Safari).
+- La dirección del sistema: **https://seibi.sbs**.
 - Una cuenta de SEIBI que te entrega el **administrador del taller**. No existe registro público.
+- Acceso a tu **correo** (ahí llega el código de verificación al iniciar sesión) y, de preferencia, un **celular** registrado por el administrador.
 
 ### 2.2. Roles
 
@@ -59,24 +62,62 @@ Cada cuenta tiene un rol y solo ve las opciones de ese rol.
 
 ## 3. Iniciar y cerrar sesión
 
-### 3.1. Iniciar sesión
+### 3.1. Iniciar sesión (verificación en dos pasos)
 
-1. Abre la dirección de SEIBI que te dio el taller.
+1. Abre **https://seibi.sbs**.
 2. Escribe tu **Correo electrónico** y tu **Contraseña**. Con **Mostrar** puedes ver la contraseña mientras la escribes.
 3. Presiona **Iniciar sesión**.
+4. En **«Verifica que eres tú»** escribe el **código de 6 dígitos** que llegó a tu correo y presiona **Entrar**.
+   - ¿No llegó? Usa **Reenviar al correo** o, si tu cuenta tiene celular, **Enviar por SMS**.
+   - El código vence en 10 minutos y admite 5 intentos; después pide uno nuevo.
 
-> 📷 Pantalla de inicio de sesión.
+> 📷 Pantalla de inicio de sesión y pantalla «Verifica que eres tú».
 
 Al entrar verás el **Panel**, con un resumen distinto para cada rol.
 
-### 3.2. Si no puedes entrar
+> 🔒 El código protege tu cuenta aunque alguien conozca tu contraseña. Si recibes un código que no pediste, cambia tu contraseña y avisa al administrador.
+
+### 3.2. Primer acceso: pregunta secreta
+
+La primera vez que entras (o cuando el administrador lo reactiva), SEIBI te pide elegir una **pregunta secreta** antes de continuar:
+
+1. Elige una pregunta de la lista.
+2. Escribe la **Respuesta** y confírmala. No importan mayúsculas, acentos ni espacios extra.
+3. Presiona **Guardar pregunta**.
+
+Solo tú conoces la respuesta; ni el administrador puede verla. Después ya no se muestra ni se puede cambiar por tu cuenta: si la olvidas, pide al administrador que te la **reactive**.
+
+### 3.3. Si no puedes entrar
 
 - **Datos incorrectos:** el sistema muestra un mensaje general sin indicar cuál dato falló, para proteger las cuentas. Revisa mayúsculas y espacios.
 - **Demasiados intentos:** después de 5 intentos fallidos debes esperar un minuto antes de volver a intentar.
 - **Cuenta desactivada:** si el administrador desactivó tu cuenta no podrás entrar, aunque la contraseña sea correcta.
-- **Olvidé mi contraseña:** por ahora la recuperación no es automática. Pide al administrador que te asigne una contraseña nueva.
+- **Olvidé mi contraseña:** usa **«¿Olvidaste tu contraseña?»** (sección 3.4).
 
-### 3.3. Cerrar sesión
+### 3.4. Recuperar la contraseña
+
+En el inicio de sesión presiona **«¿Olvidaste tu contraseña?»**, elige un método y escribe el correo de tu cuenta:
+
+| Método | Qué pasa |
+| :--- | :--- |
+| **Correo electrónico** | Llega un enlace para crear una contraseña nueva. Vence en 60 minutos y sirve una sola vez. |
+| **Mensaje SMS** | Llega un código de 6 dígitos a tu celular registrado. |
+| **Llamada telefónica** | Recibes una llamada que te dicta el código de 6 dígitos dos veces. |
+| **Pregunta secreta** | Respondes la pregunta que elegiste en tu primer acceso. |
+
+Después escribe tu **contraseña nueva** (mínimo 8 caracteres) y confírmala. Por seguridad, **se cierran tus sesiones en todos los dispositivos** y debes entrar de nuevo.
+
+> 💡 El sistema responde igual exista o no la cuenta, para no revelar qué correos están registrados. Si no llega nada, revisa que escribiste el correo de tu cuenta y la carpeta de spam.
+
+### 3.5. Mis sesiones (varios dispositivos)
+
+Puedes tener SEIBI abierto en la computadora y en el celular al mismo tiempo. Con el ícono de **pantalla y celular** junto a **Salir** abres **Mis sesiones**:
+
+- Verás cada dispositivo (navegador, sistema, IP y última actividad); el tuyo aparece como **«Este dispositivo»**.
+- **Cerrar** termina la sesión en ese dispositivo; **Cerrar las demás sesiones** deja abierta solo la actual.
+- Si no reconoces un dispositivo, ciérralo y cambia tu contraseña.
+
+### 3.6. Cerrar sesión
 
 Presiona **Salir** en el menú. Hazlo siempre que uses una computadora compartida.
 
@@ -130,11 +171,11 @@ En el menú encontrarás **Panel**, **Órdenes de servicio**, **Clientes**, **Ve
 1. Presiona **Nueva recepción**.
 2. En **Buscar cliente por teléfono**, escribe el teléfono en cualquier formato (`871 576 6792`, `+52 871-576-6792`). También puedes buscar por nombre o correo.
    - Si el cliente no existe, usa **Registrar cliente**.
-3. Elige el **Vehículo** del cliente.
+3. Elige el **Vehículo** del cliente (si solo tiene uno, ya viene seleccionado).
    - Si el vehículo no está registrado, usa **Agregar vehículo**. Al guardarlo regresarás a la recepción con el cliente ya seleccionado.
 4. En **Falla o servicio reportado** describe lo que indica el cliente. Los botones de **Fallas comunes** agregan una falla con un toque; un segundo toque la quita.
 5. Elige el **Mecánico asignado**. Es obligatorio y **solo ese mecánico verá la orden**.
-6. En **Fotografías del estado inicial** agrega hasta 10 fotos (JPEG, PNG o WebP de hasta 5 MB cada una). Escribe en cada foto qué muestra, por ejemplo *«Rasguño en defensa delantera»*.
+6. En **Fotografías del estado inicial** agrega hasta 10 fotos con **Tomar foto** (abre la cámara del celular o de la computadora) o **Elegir de galería**. Escribe en cada foto qué muestra, por ejemplo *«Rasguño en defensa delantera»*. Las fotos se reducen automáticamente antes de subirlas; con **Quitar** eliminas una antes de guardar.
 7. Presiona **Guardar recepción**.
 
 > 📷 Pantalla «Nueva recepción».
@@ -168,13 +209,13 @@ Al abrir una orden verás estas pestañas:
 ### 6.2. Diagnosticar
 
 1. Presiona **Iniciar diagnóstico**. La orden pasa a «En diagnóstico».
-2. Presiona **Agregar hallazgo** y captura:
+2. Presiona **Registrar diagnóstico** (aparece arriba, en la cabecera de la orden) y captura:
    - **Título** (ej. *Balatas delanteras desgastadas*).
    - **Descripción** de lo encontrado.
    - **Severidad**: Baja, Media, Alta o Crítica.
    - **Recomendación** para el cliente.
-   - **Fotografías técnicas** (opcional; hasta 5 imágenes de 5 MB).
-3. Guarda el hallazgo. Usa **Agregar otro hallazgo** para registrar más.
+   - **Fotografías técnicas** (opcional; hasta 5, con **Tomar foto** o **Elegir de galería**).
+3. Guarda el hallazgo. Usa **Agregar hallazgo** para registrar más; cuando termines, **Crear cotización** aparece en la cabecera de la orden.
 
 > ⚠️ **No se puede cotizar sin diagnóstico.** El botón **Nueva cotización** se habilita cuando la orden tiene al menos un hallazgo.
 
@@ -301,13 +342,17 @@ En el menú verás además **Gestión de usuarios** y **Fallas comunes**.
 ### 8.1. Gestionar usuarios
 
 1. Entra a **Gestión de usuarios** y presiona **Nuevo usuario**.
-2. Captura **Nombre**, **Correo electrónico**, **Rol** y una **Contraseña nueva** (mínimo 8 caracteres).
-3. Presiona **Registrar usuario** y entrega los datos de acceso a la persona.
+2. Captura **Nombre**, **Correo electrónico**, **Celular** (10 dígitos; se usa para los códigos por SMS y llamada), **Rol** (no viene preseleccionado) y una **Contraseña inicial** (mínimo 8 caracteres).
+3. Presiona **Registrar usuario** y entrega los datos de acceso a la persona. En su primer acceso recibirá un código en su correo y elegirá su pregunta secreta.
 
-Desde la lista puedes:
+Desde la lista puedes ver, en la columna **Recuperación**, qué métodos tiene listos cada cuenta (correo, SMS y pregunta secreta), y:
 
-- **Editar** el nombre, el correo, el rol o la contraseña. Así se atiende a quien olvidó su contraseña.
-- **Desactivar** una cuenta. La persona pierde el acceso en su siguiente acción, aunque tenga la sesión abierta. Usa **Activar** para devolverle el acceso.
+- **Editar** el nombre, el correo, el celular, el rol o la contraseña. Al cambiar la contraseña se cierran sus sesiones abiertas.
+- **Pedirle una pregunta nueva** (en *Editar*): úsalo si olvidó su respuesta o cree que alguien la conoce; la elegirá en su siguiente acceso.
+- **Cerrar sus sesiones** (en *Editar*, sección *Sesiones abiertas*): la saca de todos los dispositivos.
+- **Desactivar** una cuenta. Se cierran sus sesiones y pierde el acceso de inmediato. Usa **Activar** para devolverle el acceso.
+
+> 💡 Ya no es necesario asignar contraseñas a quien las olvida: cada persona puede recuperarla sola desde «¿Olvidaste tu contraseña?».
 
 > 💡 Si la recepción no encuentra mecánicos al asignar una orden, revisa que haya al menos una cuenta con rol *Mecánico* activa.
 
@@ -351,6 +396,18 @@ Desde la lista puedes:
 
 ## 10. Preguntas frecuentes y mensajes comunes
 
+**No me llega el código de verificación.**
+Revisa la carpeta de spam y usa **Reenviar al correo**. Si tu cuenta tiene celular, pide el código **por SMS**. El código vence en 10 minutos.
+
+**«El código venció o se agotaron los intentos».**
+Pide un código nuevo (o inicia sesión otra vez). Cada código admite 5 intentos.
+
+**«Demasiadas respuestas incorrectas» en la pregunta secreta.**
+Espera 15 minutos o recupera tu contraseña por correo, SMS o llamada.
+
+**Inicié sesión en una computadora ajena y olvidé salir.**
+Desde otro dispositivo abre **Mis sesiones** y cierra esa sesión, o usa **Cerrar las demás sesiones**.
+
 **No veo una orden que me corresponde (mecánico).**
 Solo ves las órdenes en las que la recepción te eligió como **Mecánico asignado**. Pide a la recepción que corrija la asignación.
 
@@ -374,4 +431,14 @@ La pantalla no corresponde a tu rol. Si crees que deberías tener acceso, consul
 
 ---
 
-*Para la instalación, la configuración y los detalles técnicos consulta el [README](README.md). Para las pruebas automatizadas consulta [PRUEBAS.md](PRUEBAS.md).*
+---
+
+## 11. Credenciales de prueba
+
+Por seguridad, las contraseñas **no se publican en este manual ni en el repositorio**: el sistema está en producción con datos reales del taller. El administrador entrega, por un medio privado, una cuenta de prueba por rol (recepcionista, mecánico y administrador) con su correo y una contraseña temporal. Al primer acceso se pide el código de verificación (llega al correo de la cuenta) y la pregunta secreta.
+
+Para probar como **cliente** no se necesita cuenta: basta con enviar una cotización a un correo propio y abrir el enlace que llega.
+
+---
+
+*Para la instalación, la configuración y los detalles técnicos consulta el [README](README.md). Para las pruebas consulta [PRUEBAS.md](PRUEBAS.md) y [CASOS_DE_PRUEBA.md](CASOS_DE_PRUEBA.md).*
