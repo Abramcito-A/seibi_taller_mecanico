@@ -10,6 +10,9 @@ Cada versión se publica con un tag `vX.Y.Z`; el tag dispara el despliegue a pro
 
 ## [Sin publicar]
 
+### Seguridad
+- Las URLs usan un identificador público aleatorio (ULID) en lugar del número consecutivo de cada registro: `/ordenes/01jdq8z3m4x7k2p9v6t5r0wcyh` en vez de `/ordenes/7`. Las URLs numéricas anteriores dejan de funcionar.
+
 ## [1.0.0] - 2026-11-30
 
 Primera versión en producción.

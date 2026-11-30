@@ -1381,6 +1381,7 @@ Esta sección amplía la [Sección 12.3](#123-patrones-de-diseño) con los patro
 | `create_fallas_comunes_table` | Catálogo de fallas con 16 fallas iniciales. | Fallas comunes en la recepción. |
 | `add_id_mecanico_to_ordenes_servicio_table` | Mecánico asignado. | Asignación de vehículos. |
 | `add_recuperacion_fields_to_users_table` | `telefono`, `pregunta_secreta` y `respuesta_secreta` (hash). | Código por SMS o llamada, MFA por SMS y pregunta secreta. |
+| `add_ulid_route_keys_to_tables` | Columna `ulid` (única) en usuarios, clientes, vehículos, órdenes, diagnósticos, cotizaciones, evidencias, avances, accesos y fallas comunes; se rellena para los registros existentes. | Identificador público en las URLs en lugar del número consecutivo. |
 
 Todas las migraciones son reversibles (método `down`).
 
@@ -1624,6 +1625,8 @@ Todas las rutas internas pasan por una cadena de middleware definida en `routes/
 | `SetSecurityHeaders` (grupo `web`) | Cabeceras de seguridad en todas las páginas: CSP, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` y HSTS en producción con HTTPS. |
 | `throttle:portal-cotizaciones` / `throttle:portal-fotos` | Límite de peticiones por IP: 30 consultas por minuto y 6 envíos de decisión por minuto; las fotos tienen un límite propio de 120 por minuto. |
 
+**Identificadores públicos en las URLs:** las rutas usan un ULID aleatorio por registro (por ejemplo `/ordenes/01jdq8z3m4x7k2p9v6t5r0wcyh`) en lugar del número consecutivo, para que no se pueda adivinar cuántos registros hay ni probar números vecinos. Lo implementa el trait `HasPublicUlid` (basado en `HasUlids` de Laravel) sobre la columna `ulid`; la llave primaria numérica y las relaciones no cambian, y un valor que no es un ULID válido responde 404 sin consultar la base de datos.
+
 Además, cada controlador vuelve a comprobar la pertenencia (por ejemplo, que la cotización sea de la orden indicada y que la evidencia sea de esa orden) para impedir el acceso cambiando identificadores en la URL.
 
 ### 27.2. Matriz de Permisos por Rol
@@ -1652,7 +1655,7 @@ Medidas aplicadas, relacionadas con el **OWASP Top 10 (2021)**:
 
 | Riesgo OWASP | Medida en SEIBI |
 | :--- | :--- |
-| **A01 Control de acceso roto** | Middleware de rol y de mecánico asignado, comprobación de pertenencia en cada controlador y 404 ante recursos ajenos (Sección 27). |
+| **A01 Control de acceso roto** | Middleware de rol y de mecánico asignado, comprobación de pertenencia en cada controlador, 404 ante recursos ajenos e identificadores públicos ULID en las URLs que impiden enumerar registros (Sección 27). |
 | **A02 Fallas criptográficas** | Contraseñas, respuestas secretas y códigos de un solo uso con `bcrypt`; tokens del portal y de recuperación guardados como hash; huella SHA-256 del contenido de la cotización. |
 | **A03 Inyección** | Consultas con Eloquent y parámetros enlazados; Blade escapa toda salida; los textos dinámicos del navegador se insertan con `textContent`. |
 | **A04 Diseño inseguro** | Decisiones del cliente de una sola vez, publicaciones del seguimiento no editables, versiones en lugar de ediciones y transacciones con bloqueo. |
@@ -1915,6 +1918,7 @@ php artisan test --compact tests/Unit    # solo unitarias (sin base de datos)
 | `UserManagementTest` | Alta de usuarios con celular, primer acceso con pregunta secreta y reactivación por el administrador. |
 | `UserSessionTest` | Mis sesiones, cierre remoto y cierre automático al cambiar la contraseña o desactivar la cuenta. |
 | `SecurityHeadersTest` | Cabeceras de seguridad del panel y del portal, y HSTS en producción. |
+| `PublicRouteKeysTest` | URLs con ULID, 404 para el número anterior y para ULID inexistentes, y búsqueda de clientes sin exponer el número. |
 | `SecurityAuditLogTest` | Bitácora de seguridad: contraseñas rechazadas, accesos completados y códigos rechazados, sin datos sensibles. |
 | `RoleAccessTest` | Permisos por rol y navegación. |
 | `ClienteTest` / `VehiculoTest` | Registro, búsqueda, validaciones y kilometraje máximo. |
@@ -1923,7 +1927,7 @@ php artisan test --compact tests/Unit    # solo unitarias (sin base de datos)
 | `PartSearchTest` | Buscador, normalización de ofertas y agregado a la cotización. |
 | `FallaComunTest` | Catálogo de fallas comunes. |
 
-**Estado actual:** 451 pruebas (187 unitarias y 264 de funcionalidad) y 1,520 verificaciones, todas aprobadas. El detalle de cada archivo, las convenciones y los pendientes están en [`PRUEBAS.md`](PRUEBAS.md). El manual de operación por rol está en [`MANUAL_USUARIO.md`](MANUAL_USUARIO.md).
+**Estado actual:** 460 pruebas (187 unitarias y 273 de funcionalidad) y 1,544 verificaciones, todas aprobadas. El detalle de cada archivo, las convenciones y los pendientes están en [`PRUEBAS.md`](PRUEBAS.md). El manual de operación por rol está en [`MANUAL_USUARIO.md`](MANUAL_USUARIO.md).
 
 ### 31.6. Comandos de Mantenimiento y Tareas Programadas
 | Comando | Función |
@@ -1974,7 +1978,7 @@ Después se completan en `/var/www/seibi/shared/.env` los datos de correo (Brevo
 ### 31.8. Integración y Despliegue Continuos (GitHub Actions)
 ```mermaid
 flowchart LR
-    PR[Pull Request] --> CI[CI: Pint + build + 451 pruebas en MySQL]
+    PR[Pull Request] --> CI[CI: Pint + build + 460 pruebas en MySQL]
     CI -->|aprobado y combinado| MAIN[main]
     MAIN --> TAG[Tag vX.Y.Z]
     TAG --> CI2[CI completa]

@@ -30,11 +30,11 @@ class ClienteController extends Controller
             ->orderBy('apellido')
             ->orderBy('nombre')
             ->limit(20)
-            ->get(['id_cliente', 'nombre', 'apellido', 'telefono', 'correo']);
+            ->get(['id_cliente', 'ulid', 'nombre', 'apellido', 'telefono', 'correo']);
 
         return response()->json([
             'data' => $clientes->map(fn (Cliente $cliente): array => [
-                'id' => $cliente->id_cliente,
+                'id' => $cliente->ulid,
                 'nombre' => $cliente->nombre,
                 'apellido' => $cliente->apellido,
                 'nombre_completo' => trim($cliente->nombre.' '.$cliente->apellido),

@@ -52,7 +52,7 @@ test('filtro por cliente funciona', function () {
     Vehiculo::factory()->create(['id_cliente' => $clienteA->id_cliente, 'marca' => 'Toyota']);
     Vehiculo::factory()->create(['id_cliente' => $clienteB->id_cliente, 'marca' => 'Nissan']);
 
-    $response = $this->get(route('vehiculos.index', ['cliente_id' => $clienteA->id_cliente]));
+    $response = $this->get(route('vehiculos.index', ['cliente' => $clienteA->ulid]));
 
     $response->assertStatus(200);
     $response->assertSee('Toyota');
@@ -226,8 +226,8 @@ test('ningún rol puede eliminar vehículos y el registro se conserva', function
     $vehiculo = Vehiculo::factory()->create();
 
     expect(Route::has('vehiculos.destroy'))->toBeFalse();
-    $this->delete('/vehiculos/'.$vehiculo->id_vehiculo)->assertMethodNotAllowed();
-    $this->deleteJson('/vehiculos/'.$vehiculo->id_vehiculo)->assertMethodNotAllowed();
+    $this->delete('/vehiculos/'.$vehiculo->ulid)->assertMethodNotAllowed();
+    $this->deleteJson('/vehiculos/'.$vehiculo->ulid)->assertMethodNotAllowed();
 
     $this->assertModelExists($vehiculo);
 })->with(['administrador', 'mecanico', 'recepcionista']);

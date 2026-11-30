@@ -7,7 +7,7 @@
         <x-slot:actions>
             <x-ui.back-button :fallback="route('ordenes.index')" />
             @if ($selectedClient && $selectedClient->vehiculos->isNotEmpty())
-                <x-ui.button :href="route('vehiculos.create', ['cliente_id' => $selectedClient->id_cliente, 'origen' => 'recepcion'])" variant="secondary" icon="plus">Agregar vehículo</x-ui.button>
+                <x-ui.button :href="route('vehiculos.create', ['cliente' => $selectedClient->ulid, 'origen' => 'recepcion'])" variant="secondary" icon="plus">Agregar vehículo</x-ui.button>
             @endif
         </x-slot:actions>
     </x-ui.page-header>
@@ -46,7 +46,7 @@
     @elseif ($selectedClient->vehiculos->isEmpty())
         <x-ui.panel padding="p-0">
             <x-ui.empty-state title="Este cliente aún no tiene vehículos" description="Registra su vehículo antes de abrir una orden de servicio." icon="car-front">
-                <x-slot:action><x-ui.button :href="route('vehiculos.create', ['cliente_id' => $selectedClient->id_cliente, 'origen' => 'recepcion'])" icon="plus">Registrar vehículo</x-ui.button></x-slot:action>
+                <x-slot:action><x-ui.button :href="route('vehiculos.create', ['cliente' => $selectedClient->ulid, 'origen' => 'recepcion'])" icon="plus">Registrar vehículo</x-ui.button></x-slot:action>
             </x-ui.empty-state>
         </x-ui.panel>
     @else
@@ -165,7 +165,7 @@
             const selectClient = (cliente) => {
                 closeResults();
                 const url = new URL(window.location.href);
-                url.searchParams.set('cliente_id', cliente.id);
+                url.searchParams.set('cliente', cliente.id);
                 window.location.assign(url.toString());
             };
 

@@ -21,7 +21,8 @@ class EnsureMechanicIsAssigned
 
         if ($user !== null && $user->hasRole('mecanico')) {
             if (! $orden instanceof OrdenServicio) {
-                $orden = $orden !== null ? OrdenServicio::query()->find($orden) : null;
+                // Si la orden aún no se resolvió, se busca por su llave de ruta (ULID), igual que lo haría Laravel.
+                $orden = $orden !== null ? (new OrdenServicio)->resolveRouteBinding($orden) : null;
             }
 
             abort_if($orden !== null && ! $orden->isAssignedTo($user), 404);

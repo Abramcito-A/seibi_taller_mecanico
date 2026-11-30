@@ -58,7 +58,7 @@ test('reception limits the number of uploaded photos', function () {
         ->all();
 
     $this->actingAs(orderModuleUser('recepcionista'))
-        ->from(route('ordenes.create', ['cliente_id' => $cliente->id_cliente]))
+        ->from(route('ordenes.create', ['cliente' => $cliente->ulid]))
         ->post(route('ordenes.store'), [
             ...makeOrderReceptionPayload($cliente, $vehiculo),
             'fotografias' => $photos,
@@ -97,7 +97,7 @@ test('reception rejects a vehicle that belongs to a different customer', functio
     $vehiculoAjeno = Vehiculo::factory()->create(['id_cliente' => $otroCliente->id_cliente]);
 
     $response = $this->actingAs(orderModuleUser('recepcionista'))
-        ->from(route('ordenes.create', ['cliente_id' => $clienteSeleccionado->id_cliente]))
+        ->from(route('ordenes.create', ['cliente' => $clienteSeleccionado->ulid]))
         ->post(route('ordenes.store'), makeOrderReceptionPayload($clienteSeleccionado, $vehiculoAjeno));
 
     $response->assertSessionHasErrors('id_vehiculo');
@@ -111,7 +111,7 @@ test('reception form lists only vehicles for the selected customer', function ()
     $otherVehicle = Vehiculo::factory()->create(['id_cliente' => $otherClient->id_cliente]);
 
     $this->actingAs(orderModuleUser('recepcionista'))
-        ->get(route('ordenes.create', ['cliente_id' => $selectedClient->id_cliente]))
+        ->get(route('ordenes.create', ['cliente' => $selectedClient->ulid]))
         ->assertOk()
         ->assertSee($selectedVehicle->marca.' '.$selectedVehicle->modelo)
         ->assertDontSee($otherVehicle->marca.' '.$otherVehicle->modelo);
@@ -232,7 +232,7 @@ test('reception rejects non-image files and images larger than five megabytes', 
     $vehiculo = Vehiculo::factory()->create(['id_cliente' => $cliente->id_cliente]);
 
     $response = $this->actingAs(orderModuleUser('recepcionista'))
-        ->from(route('ordenes.create', ['cliente_id' => $cliente->id_cliente]))
+        ->from(route('ordenes.create', ['cliente' => $cliente->ulid]))
         ->post(route('ordenes.store'), [
             ...makeOrderReceptionPayload($cliente, $vehiculo),
             'fotografias' => [$photo],
@@ -440,7 +440,7 @@ test('orders have no deletion endpoint and remain in vehicle history', function 
     $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create();
     $this->actingAs(orderModuleUser('administrador'));
 
-    $this->delete('/ordenes/'.$orden->id_orden)->assertMethodNotAllowed();
+    $this->delete('/ordenes/'.$orden->ulid)->assertMethodNotAllowed();
     $this->assertModelExists($orden);
     expect($orden->vehiculo->ordenesServicio()->count())->toBe(1);
 });
@@ -931,7 +931,7 @@ test('reception form offers only active common failures', function () {
     Vehiculo::factory()->create(['id_cliente' => $cliente->id_cliente]);
 
     $this->actingAs(orderModuleUser('recepcionista'))
-        ->get(route('ordenes.create', ['cliente_id' => $cliente->id_cliente]))
+        ->get(route('ordenes.create', ['cliente' => $cliente->ulid]))
         ->assertOk()
         ->assertSee('Ruido extraño en la caja')
         ->assertDontSee('Falla retirada del catálogo')

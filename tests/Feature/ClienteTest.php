@@ -175,8 +175,8 @@ test('ningún rol puede eliminar clientes y el registro se conserva', function (
     Vehiculo::factory()->create(['id_cliente' => $cliente->id_cliente]);
 
     expect(Route::has('clientes.destroy'))->toBeFalse();
-    $this->delete('/clientes/'.$cliente->id_cliente)->assertMethodNotAllowed();
-    $this->deleteJson('/clientes/'.$cliente->id_cliente)->assertMethodNotAllowed();
+    $this->delete('/clientes/'.$cliente->ulid)->assertMethodNotAllowed();
+    $this->deleteJson('/clientes/'.$cliente->ulid)->assertMethodNotAllowed();
 
     $this->assertModelExists($cliente);
     expect($cliente->vehiculos()->count())->toBe(1);

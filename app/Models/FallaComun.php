@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
@@ -10,6 +11,8 @@ use Illuminate\Database\Eloquent\Model;
  */
 class FallaComun extends Model
 {
+    use HasPublicUlid;
+
     protected $table = 'fallas_comunes';
 
     protected $primaryKey = 'id_falla';

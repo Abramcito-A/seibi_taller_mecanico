@@ -21,12 +21,12 @@ class VehiculoController extends Controller
             });
         }
 
-        if ($idCliente = $request->input('cliente_id')) {
-            $query->where('id_cliente', $idCliente);
+        if ($clienteUlid = $request->query('cliente')) {
+            $query->whereHas('cliente', fn ($cliente) => $cliente->where('ulid', (string) $clienteUlid));
         }
 
         $vehiculos = $query->orderBy('fecha_registro', 'desc')->paginate(15)->withQueryString();
-        $clientes = Cliente::orderBy('apellido')->orderBy('nombre')->get(['id_cliente', 'nombre', 'apellido']);
+        $clientes = Cliente::orderBy('apellido')->orderBy('nombre')->get(['id_cliente', 'ulid', 'nombre', 'apellido']);
 
         return view('vehiculos.index', compact('vehiculos', 'clientes'));
     }
@@ -37,8 +37,8 @@ class VehiculoController extends Controller
     public function create(Request $request)
     {
         // Desde el perfil del cliente o desde una recepción el cliente ya está decidido: se muestra fijo.
-        $lockedClient = $request->integer('cliente_id')
-            ? Cliente::query()->find($request->integer('cliente_id'), ['id_cliente', 'nombre', 'apellido', 'telefono'])
+        $lockedClient = $request->filled('cliente')
+            ? Cliente::query()->where('ulid', (string) $request->query('cliente'))->first(['id_cliente', 'ulid', 'nombre', 'apellido', 'telefono'])
             : null;
         $clientes = $lockedClient === null
             ? Cliente::orderBy('apellido')->orderBy('nombre')->get(['id_cliente', 'nombre', 'apellido'])
@@ -86,9 +86,9 @@ class VehiculoController extends Controller
         $vehiculo = Vehiculo::create($this->normalizeIdentifiers($validated));
 
         return match ($request->input('origen')) {
-            'recepcion' => redirect()->route('ordenes.create', ['cliente_id' => $vehiculo->id_cliente])
+            'recepcion' => redirect()->route('ordenes.create', ['cliente' => $vehiculo->cliente->ulid])
                 ->with('success', 'Vehículo registrado. Ya puedes seleccionarlo para la recepción.'),
-            'cliente' => redirect()->route('clientes.show', $vehiculo->id_cliente)
+            'cliente' => redirect()->route('clientes.show', $vehiculo->cliente)
                 ->with('success', 'Vehículo registrado exitosamente.'),
             default => redirect()->route('vehiculos.show', $vehiculo)
                 ->with('success', 'Vehículo registrado exitosamente.'),

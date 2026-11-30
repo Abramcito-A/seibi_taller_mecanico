@@ -6,7 +6,7 @@
     @php
         // A dónde regresan «Volver» y «Cancelar»: la pantalla desde la que se abrió el formulario.
         $returnUrl = match (true) {
-            $origen === 'recepcion' && $lockedClient !== null => route('ordenes.create', ['cliente_id' => $lockedClient->id_cliente]),
+            $origen === 'recepcion' && $lockedClient !== null => route('ordenes.create', ['cliente' => $lockedClient->ulid]),
             $lockedClient !== null => route('clientes.show', $lockedClient),
             default => route('vehiculos.index'),
         };

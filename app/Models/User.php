@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use App\Notifications\RestablecerContrasena;
 use Database\Factories\UserFactory;
@@ -21,6 +22,8 @@ class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    use HasPublicUlid;
 
     /**
      * Preguntas secretas que el usuario puede elegir en su primer acceso.

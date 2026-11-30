@@ -10,9 +10,9 @@
     <x-ui.panel class="mb-5" title="Cliente y vehículo" description="Los cambios de recepción solo están disponibles mientras la orden siga recibida." padding="p-4 sm:p-5">
         <form method="GET" action="{{ route('ordenes.edit', $orden) }}" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
             <x-ui.input name="q" label="Buscar cliente por teléfono" :value="$search" placeholder="Teléfono (ej. 871 576 6792), nombre o correo" />
-            <x-ui.select name="cliente_id" label="Cliente">
+            <x-ui.select name="cliente" label="Cliente">
                 @foreach ($clientes as $cliente)
-                    <option value="{{ $cliente->id_cliente }}" {{ $selectedClient && $selectedClient->id_cliente === $cliente->id_cliente ? 'selected' : '' }}>{{ $cliente->apellido }}, {{ $cliente->nombre }} · {{ $cliente->telefono }}</option>
+                    <option value="{{ $cliente->ulid }}" @selected($selectedClient && $selectedClient->id_cliente === $cliente->id_cliente)>{{ $cliente->apellido }}, {{ $cliente->nombre }} · {{ $cliente->telefono }}</option>
                 @endforeach
             </x-ui.select>
             <x-ui.button type="submit" variant="secondary">Cargar vehículos</x-ui.button>

@@ -86,10 +86,9 @@ class OrdenServicioController extends Controller
 
     public function create(Request $request): View
     {
-        $selectedClientId = $request->integer('cliente_id') ?: null;
-        $selectedClient = $selectedClientId === null
-            ? null
-            : Cliente::query()->with('vehiculos')->find($selectedClientId);
+        $selectedClient = $request->filled('cliente')
+            ? Cliente::query()->with('vehiculos')->firstWhere('ulid', (string) $request->query('cliente'))
+            : null;
 
         return view('ordenes.create', [
             'selectedClient' => $selectedClient,
@@ -202,8 +201,9 @@ class OrdenServicioController extends Controller
         $search = trim((string) $request->query('q', ''));
         $clientQuery = Cliente::query()->buscar($search);
 
-        $selectedClientId = $request->integer('cliente_id') ?: $orden->vehiculo->id_cliente;
-        $selectedClient = Cliente::query()->with('vehiculos')->find($selectedClientId);
+        $selectedClient = $request->filled('cliente')
+            ? Cliente::query()->with('vehiculos')->firstWhere('ulid', (string) $request->query('cliente'))
+            : Cliente::query()->with('vehiculos')->find($orden->vehiculo->id_cliente);
         $clients = $clientQuery->orderBy('apellido')->orderBy('nombre')->limit(50)->get();
 
         if ($selectedClient !== null && ! $clients->contains('id_cliente', $selectedClient->id_cliente)) {

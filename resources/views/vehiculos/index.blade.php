@@ -12,23 +12,23 @@
     <x-ui.panel class="mb-5" padding="p-4 sm:p-5">
         <form method="GET" action="{{ route('vehiculos.index') }}" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(13rem,0.65fr)_auto_auto] lg:items-end">
             <x-ui.input name="q" label="Buscar vehículos" :value="request('q')" placeholder="Marca, modelo o placas" />
-            <x-ui.select name="cliente_id" label="Cliente">
+            <x-ui.select name="cliente" label="Cliente">
                 <option value="">Todos los clientes</option>
                 @foreach ($clientes as $c)
-                    <option value="{{ $c->id_cliente }}" {{ request('cliente_id') == $c->id_cliente ? 'selected' : '' }}>
+                    <option value="{{ $c->ulid }}" @selected(request('cliente') === $c->ulid)>
                         {{ $c->apellido }}, {{ $c->nombre }}
                     </option>
                 @endforeach
             </x-ui.select>
             <x-ui.button type="submit" variant="secondary">Filtrar</x-ui.button>
-            @if (request('q') || request('cliente_id'))<x-ui.button :href="route('vehiculos.index')" variant="neutral">Limpiar</x-ui.button>@endif
+            @if (request('q') || request('cliente'))<x-ui.button :href="route('vehiculos.index')" variant="neutral">Limpiar</x-ui.button>@endif
         </form>
     </x-ui.panel>
 
     <x-ui.panel padding="p-0">
         @if ($vehiculos->isEmpty())
-            <x-ui.empty-state title="No se encontraron vehículos" :description="request('q') || request('cliente_id') ? 'Prueba con otros términos o cambia el filtro de cliente.' : 'Registra el primer vehículo para vincularlo con su propietario.'" icon="car-front">
-                @if (! (request('q') || request('cliente_id')) && auth()->user()->hasRole('recepcionista'))
+            <x-ui.empty-state title="No se encontraron vehículos" :description="request('q') || request('cliente') ? 'Prueba con otros términos o cambia el filtro de cliente.' : 'Registra el primer vehículo para vincularlo con su propietario.'" icon="car-front">
+                @if (! (request('q') || request('cliente')) && auth()->user()->hasRole('recepcionista'))
                     <x-slot:action><x-ui.button :href="route('vehiculos.create')" icon="plus">Registrar vehículo</x-ui.button></x-slot:action>
                 @endif
             </x-ui.empty-state>
