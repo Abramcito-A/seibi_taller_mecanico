@@ -2,7 +2,7 @@
 #
 # Aprovisionamiento inicial de SEIBI en un VPS Ubuntu 24.04 o 26.04 (Hetzner Cloud). Se ejecuta UNA vez, como root:
 #
-#   DOMAIN=seibi.ejemplo.com CERTBOT_EMAIL=admin@ejemplo.com DEPLOY_PUBLIC_KEY="ssh-ed25519 AAAA... github-actions" \
+#   DOMAIN=seibi.sbs CERTBOT_EMAIL=admin@ejemplo.com DEPLOY_PUBLIC_KEY="ssh-ed25519 AAAA... github-actions" \
 #     bash provision.sh
 #
 # Deja instalado y configurado: Nginx, PHP-FPM (8.5 en Ubuntu 26.04; 8.4 desde la PPA de Ondřej en 24.04), MySQL 8, HTTPS con Let's Encrypt, firewall, fail2ban, swap,
@@ -11,7 +11,7 @@
 # ningún secreto se imprime en pantalla.
 set -euo pipefail
 
-: "${DOMAIN:?Define DOMAIN (por ejemplo seibi.ejemplo.com o 1-2-3-4.sslip.io)}"
+: "${DOMAIN:?Define DOMAIN (por ejemplo seibi.sbs); sus registros A de DOMAIN y www.DOMAIN deben apuntar a este servidor}"
 : "${CERTBOT_EMAIL:?Define CERTBOT_EMAIL para los avisos de vencimiento del certificado}"
 DEPLOY_PUBLIC_KEY="${DEPLOY_PUBLIC_KEY:-}"
 
@@ -115,11 +115,7 @@ systemctl restart "php${PHP_VERSION}-fpm"
 echo "php${PHP_VERSION}-fpm" > "$APP_DIR/shared/php-fpm-service"
 chown "$APP_USER:www-data" "$APP_DIR/shared/php-fpm-service"
 
-log "Nginx para ${DOMAIN}"
-sed "s|__DOMAIN__|${DOMAIN}|g" "$SCRIPT_DIR/nginx/seibi.conf" > /etc/nginx/sites-available/seibi.conf
-ln -sfn /etc/nginx/sites-available/seibi.conf /etc/nginx/sites-enabled/seibi.conf
-rm -f /etc/nginx/sites-enabled/default
-# Página temporal hasta el primer despliegue, para que Certbot pueda validar el dominio.
+# Página temporal hasta el primer despliegue.
 if [[ ! -e "$APP_DIR/current" ]]; then
     install -d -o "$APP_USER" -g www-data "$APP_DIR/releases/placeholder/public"
     echo '<!doctype html><title>SEIBI</title><p>Servidor listo; esperando el primer despliegue.</p>' \
@@ -127,8 +123,6 @@ if [[ ! -e "$APP_DIR/current" ]]; then
     chown -R "$APP_USER:www-data" "$APP_DIR/releases/placeholder"
     ln -sfn "$APP_DIR/releases/placeholder" "$APP_DIR/current"
 fi
-nginx -t
-systemctl reload nginx
 
 log "Firewall: solo SSH, HTTP y HTTPS"
 ufw allow OpenSSH
@@ -136,8 +130,8 @@ ufw allow 'Nginx Full'
 ufw --force enable
 systemctl enable --now fail2ban
 
-log "Certificado HTTPS (Let's Encrypt, renovación automática)"
-certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m "$CERTBOT_EMAIL" --redirect
+# Nginx con HTTPS para DOMAIN y www.DOMAIN (Let's Encrypt con renovación automática) y APP_URL.
+DOMAIN="$DOMAIN" CERTBOT_EMAIL="$CERTBOT_EMAIL" bash "$SCRIPT_DIR/scripts/set-domain.sh"
 
 log "SSH: solo con llave"
 cat > /etc/ssh/sshd_config.d/99-seibi.conf <<'SSHD'
