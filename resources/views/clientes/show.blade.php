@@ -18,14 +18,14 @@
             <div><dt class="text-xs font-semibold uppercase text-slate-500">Teléfono</dt><dd class="mt-1.5 text-sm font-medium text-seibi-ink">{{ $cliente->telefono }}</dd></div>
             <div><dt class="text-xs font-semibold uppercase text-slate-500">Correo</dt><dd class="mt-1.5 text-sm text-seibi-ink">{{ $cliente->correo ?? '—' }}</dd></div>
             <div><dt class="text-xs font-semibold uppercase text-slate-500">Dirección</dt><dd class="mt-1.5 text-sm text-seibi-ink">{{ $cliente->direccion ?? '—' }}</dd></div>
-            <div><dt class="text-xs font-semibold uppercase text-slate-500">Fecha de registro</dt><dd class="mt-1.5 text-sm text-seibi-ink">{{ $cliente->fecha_registro ? \Carbon\Carbon::parse($cliente->fecha_registro)->format('d/m/Y H:i') : '—' }}</dd></div>
-            <div><dt class="text-xs font-semibold uppercase text-slate-500">Última actualización</dt><dd class="mt-1.5 text-sm text-seibi-ink">{{ $cliente->fecha_actualizacion ? \Carbon\Carbon::parse($cliente->fecha_actualizacion)->format('d/m/Y H:i') : '—' }}</dd></div>
+            <div><dt class="text-xs font-semibold uppercase text-slate-500">Fecha de registro</dt><dd class="mt-1.5 text-sm text-seibi-ink">{{ $cliente->fecha_registro ? \App\Models\Cotizacion::formatForDisplay(\Carbon\Carbon::parse($cliente->fecha_registro), 'd/m/Y H:i') : '—' }}</dd></div>
+            <div><dt class="text-xs font-semibold uppercase text-slate-500">Última actualización</dt><dd class="mt-1.5 text-sm text-seibi-ink">{{ $cliente->fecha_actualizacion ? \App\Models\Cotizacion::formatForDisplay(\Carbon\Carbon::parse($cliente->fecha_actualizacion), 'd/m/Y H:i') : '—' }}</dd></div>
         </dl>
     </x-ui.card>
 
     <x-ui.panel title="Vehículos" :description="$cliente->vehiculos->count() . ' registrados'" padding="p-0">
         @if (auth()->user()->hasRole('recepcionista'))
-            <x-slot:actions><x-ui.button :href="route('vehiculos.create', ['cliente_id' => $cliente->id_cliente, 'origen' => 'cliente'])" icon="plus">Agregar vehículo</x-ui.button></x-slot:actions>
+            <x-slot:actions><x-ui.button :href="route('vehiculos.create', ['cliente' => $cliente->ulid, 'origen' => 'cliente'])" icon="plus">Agregar vehículo</x-ui.button></x-slot:actions>
         @endif
         @if ($cliente->vehiculos->isEmpty())
             <x-ui.empty-state title="Sin vehículos registrados" description="Vincula el primer vehículo con este cliente." icon="car-front" />

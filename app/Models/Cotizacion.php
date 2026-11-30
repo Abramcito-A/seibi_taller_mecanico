@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPublicUlid;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,6 +13,7 @@ use Illuminate\Support\Carbon;
 class Cotizacion extends Model
 {
     use HasFactory;
+    use HasPublicUlid;
 
     /**
      * Etiqueta y tono de badge de cada estado de la cotización (independiente del estado de la orden).
@@ -27,6 +29,14 @@ class Cotizacion extends Model
         'vencida' => ['label' => 'Vencida', 'tone' => 'neutral'],
         'cancelada' => ['label' => 'Cancelada', 'tone' => 'error'],
         'sustituida' => ['label' => 'Sustituida por otra versión', 'tone' => 'neutral'],
+    ];
+
+    /** Etiquetas visibles de los tipos de trabajo. */
+    public const WORK_TYPE_LABELS = [
+        'diagnostico' => 'Diagnóstico',
+        'mantenimiento' => 'Mantenimiento',
+        'reparacion' => 'Reparación',
+        'otro' => 'Otro',
     ];
 
     /** Estados con una decisión registrada por el cliente. */

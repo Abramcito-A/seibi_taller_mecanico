@@ -35,6 +35,25 @@ return [
         ],
     ],
 
+    /*
+     * Brevo: API transaccional para los SMS de recuperación de contraseña (el correo sale por SMTP).
+     * El remitente admite hasta 11 letras o números, sin espacios.
+     */
+    'brevo' => [
+        'api_key' => env('BREVO_API_KEY'),
+        'sms_sender' => env('BREVO_SMS_SENDER', 'SEIBI'),
+    ],
+
+    /*
+     * Twilio Voice: llamada telefónica que dicta el código de recuperación de contraseña.
+     * TWILIO_FROM es un número de Twilio con capacidad de voz, en formato internacional (+1...).
+     */
+    'twilio' => [
+        'account_sid' => env('TWILIO_ACCOUNT_SID'),
+        'auth_token' => env('TWILIO_AUTH_TOKEN'),
+        'from' => env('TWILIO_FROM'),
+    ],
+
     'serpapi' => [
         'api_key' => env('SERPAPI_API_KEY'),
         'location' => env('SERPAPI_LOCATION', 'Mexico'),

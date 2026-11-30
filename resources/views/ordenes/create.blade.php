@@ -7,7 +7,7 @@
         <x-slot:actions>
             <x-ui.back-button :fallback="route('ordenes.index')" />
             @if ($selectedClient && $selectedClient->vehiculos->isNotEmpty())
-                <x-ui.button :href="route('vehiculos.create', ['cliente_id' => $selectedClient->id_cliente, 'origen' => 'recepcion'])" variant="secondary" icon="plus">Agregar vehículo</x-ui.button>
+                <x-ui.button :href="route('vehiculos.create', ['cliente' => $selectedClient->ulid, 'origen' => 'recepcion'])" variant="secondary" icon="plus">Agregar vehículo</x-ui.button>
             @endif
         </x-slot:actions>
     </x-ui.page-header>
@@ -46,7 +46,7 @@
     @elseif ($selectedClient->vehiculos->isEmpty())
         <x-ui.panel padding="p-0">
             <x-ui.empty-state title="Este cliente aún no tiene vehículos" description="Registra su vehículo antes de abrir una orden de servicio." icon="car-front">
-                <x-slot:action><x-ui.button :href="route('vehiculos.create', ['cliente_id' => $selectedClient->id_cliente, 'origen' => 'recepcion'])" icon="plus">Registrar vehículo</x-ui.button></x-slot:action>
+                <x-slot:action><x-ui.button :href="route('vehiculos.create', ['cliente' => $selectedClient->ulid, 'origen' => 'recepcion'])" icon="plus">Registrar vehículo</x-ui.button></x-slot:action>
             </x-ui.empty-state>
         </x-ui.panel>
     @else
@@ -60,25 +60,24 @@
                         <x-ui.select name="id_vehiculo" label="Vehículo" required>
                             <option value="">Selecciona un vehículo</option>
                             @foreach ($selectedClient->vehiculos as $vehiculo)
-                                <option value="{{ $vehiculo->id_vehiculo }}" {{ (string) old('id_vehiculo') === (string) $vehiculo->id_vehiculo ? 'selected' : '' }}>
+                                <option value="{{ $vehiculo->id_vehiculo }}" @selected((string) old('id_vehiculo', $selectedClient->vehiculos->count() === 1 ? $vehiculo->id_vehiculo : '') === (string) $vehiculo->id_vehiculo)>
                                     {{ $vehiculo->marca }} {{ $vehiculo->modelo }} · {{ $vehiculo->anio }}{{ $vehiculo->placas ? ' · '.$vehiculo->placas : '' }}
                                 </option>
                             @endforeach
                         </x-ui.select>
                     </div>
 
-                    <div class="sm:col-span-2 sm:max-w-sm"><x-ui.input name="fecha_ingreso" label="Fecha y hora de ingreso" type="datetime-local" :value="old('fecha_ingreso', now()->format('Y-m-d\TH:i'))" required /></div>
-                    <div class="sm:col-span-2"><x-ui.textarea name="descripcion_problema" label="Falla o servicio reportado" :value="old('descripcion_problema')" rows="4" required maxlength="5000" /></div>
-                    <div class="sm:col-span-2"><x-ui.textarea name="observaciones" label="Observaciones de recepción" :value="old('observaciones')" rows="3" maxlength="5000" /></div>
+                    <div class="sm:max-w-sm"><x-ui.input name="fecha_ingreso" label="Fecha y hora de ingreso" type="datetime-local" :value="old('fecha_ingreso', now(config('seibi.display_timezone'))->format('Y-m-d\TH:i'))" required /></div>
+                    <div>
+                        @include('ordenes._mecanico-select', ['selectedMechanic' => old('id_mecanico')])
+                    </div>
+                    <div class="sm:col-span-2">
+                        @include('ordenes._fallas-comunes')
+                        <x-ui.textarea name="descripcion_problema" label="Falla o servicio reportado" :value="old('descripcion_problema')" rows="4" required maxlength="5000" />
+                    </div>
 
-                    <div class="space-y-2 sm:col-span-2">
-                        <label for="fotografias" class="block text-sm font-semibold text-seibi-ink">Fotografías del estado inicial <span class="font-normal text-slate-500">(opcional)</span></label>
-                        <input id="fotografias" name="fotografias[]" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="fotografias-ayuda" class="ui-input h-auto min-h-12 cursor-pointer py-2 file:mr-3 file:rounded-md file:border-0 file:bg-seibi-workspace file:px-3 file:py-2 file:text-sm file:font-semibold file:text-seibi-navy">
-                        <p id="fotografias-ayuda" class="text-xs leading-5 text-slate-500">JPEG, JPG, PNG o WebP · máximo 5 MB por imagen · hasta 10 fotografías.</p>
-                        <p id="fotografias-count" class="text-xs font-semibold text-slate-600" aria-live="polite">0 fotografías seleccionadas.</p>
-                        <div id="fotografias-preview" class="grid grid-cols-2 gap-2 sm:grid-cols-4"></div>
-                        @error('fotografias')<p class="text-xs font-medium text-status-error" role="alert">{{ $message }}</p>@enderror
-                        @error('fotografias.*')<p class="text-xs font-medium text-status-error" role="alert">{{ $message }}</p>@enderror
+                    <div class="sm:col-span-2">
+                        @include('ordenes._fotografias-nuevas', ['label' => 'Fotografías del estado inicial', 'maxNew' => $maxPhotos])
                     </div>
                 </div>
 
@@ -166,7 +165,7 @@
             const selectClient = (cliente) => {
                 closeResults();
                 const url = new URL(window.location.href);
-                url.searchParams.set('cliente_id', cliente.id);
+                url.searchParams.set('cliente', cliente.id);
                 window.location.assign(url.toString());
             };
 
@@ -201,52 +200,5 @@
             });
         })();
 
-        (() => {
-            const input = document.getElementById('fotografias');
-            const preview = document.getElementById('fotografias-preview');
-            const count = document.getElementById('fotografias-count');
-            if (!input || !preview || !count) return;
-
-            let selectedFiles = [];
-            const redraw = () => {
-                const transfer = new DataTransfer();
-                selectedFiles.forEach((file) => transfer.items.add(file));
-                input.files = transfer.files;
-                preview.replaceChildren();
-
-                selectedFiles.forEach((file, index) => {
-                    const card = document.createElement('div');
-                    card.className = 'overflow-hidden rounded-lg border border-seibi-border bg-white';
-                    const image = document.createElement('img');
-                    image.className = 'aspect-square w-full object-cover';
-                    image.alt = file.name;
-                    image.src = URL.createObjectURL(file);
-                    const footer = document.createElement('div');
-                    footer.className = 'flex items-center gap-2 p-2';
-                    const name = document.createElement('span');
-                    name.className = 'min-w-0 flex-1 truncate text-xs text-seibi-ink';
-                    name.textContent = file.name;
-                    const remove = document.createElement('button');
-                    remove.type = 'button';
-                    remove.className = 'text-xs font-semibold text-status-error';
-                    remove.textContent = 'Eliminar';
-                    remove.addEventListener('click', () => {
-                        selectedFiles.splice(index, 1);
-                        redraw();
-                    });
-                    footer.append(name, remove);
-                    card.append(image, footer);
-                    preview.appendChild(card);
-                });
-
-                count.textContent = `${selectedFiles.length} fotografía${selectedFiles.length === 1 ? '' : 's'} seleccionada${selectedFiles.length === 1 ? '' : 's'}.`;
-            };
-
-            input.addEventListener('change', () => {
-                const incoming = Array.from(input.files || []);
-                selectedFiles = [...selectedFiles, ...incoming].slice(0, 10);
-                redraw();
-            });
-        })();
     </script>
 @endsection

@@ -66,4 +66,33 @@ return [
         ],
     ],
 
+    /*
+     * Códigos de un solo uso (segundo factor y recuperación por SMS o llamada): 6 dígitos, vigencia e intentos.
+     */
+    'one_time_code' => [
+        'ttl_minutes' => 10,
+        'max_attempts' => 5,
+    ],
+
+    /*
+     * Autenticación multifactor: tras la contraseña se pide un código enviado al correo (o por SMS si la cuenta tiene
+     * celular). SEIBI_MFA_ENABLED=false solo debe usarse en desarrollo local sin correo ni SMS disponibles.
+     */
+    'mfa' => [
+        'enabled' => (bool) env('SEIBI_MFA_ENABLED', true),
+        'pending_minutes' => 10,
+    ],
+
+    /*
+     * Recuperación de contraseña del personal por correo, SMS, llamada telefónica o pregunta secreta.
+     * SEIBI_SMS_DRIVER: «log» escribe el mensaje en storage/logs (desarrollo); «brevo» envía un SMS real.
+     * SEIBI_VOICE_DRIVER: «log» escribe la llamada en storage/logs; «twilio» realiza una llamada real que dicta el código.
+     */
+    'password_recovery' => [
+        'sms_driver' => env('SEIBI_SMS_DRIVER', 'log'),
+        'voice_driver' => env('SEIBI_VOICE_DRIVER', 'log'),
+        'max_answer_attempts' => 5,
+        'answer_lockout_minutes' => 15,
+    ],
+
 ];

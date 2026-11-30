@@ -30,11 +30,11 @@ class ClienteController extends Controller
             ->orderBy('apellido')
             ->orderBy('nombre')
             ->limit(20)
-            ->get(['id_cliente', 'nombre', 'apellido', 'telefono', 'correo']);
+            ->get(['id_cliente', 'ulid', 'nombre', 'apellido', 'telefono', 'correo']);
 
         return response()->json([
             'data' => $clientes->map(fn (Cliente $cliente): array => [
-                'id' => $cliente->id_cliente,
+                'id' => $cliente->ulid,
                 'nombre' => $cliente->nombre,
                 'apellido' => $cliente->apellido,
                 'nombre_completo' => trim($cliente->nombre.' '.$cliente->apellido),
@@ -54,7 +54,7 @@ class ClienteController extends Controller
         $validated = $request->validate([
             'nombre' => 'required|string|max:100',
             'apellido' => 'required|string|max:100',
-            'telefono' => 'required|string|max:20',
+            'telefono' => ['required', 'string', 'max:20', 'regex:/^\+?(?:[\s().-]*\d){10,15}[\s().-]*$/'],
             'correo' => 'required|email|max:150',
             'direccion' => 'nullable|string|max:255',
         ], [
@@ -64,6 +64,7 @@ class ClienteController extends Controller
             'apellido.max' => 'El apellido no puede exceder 100 caracteres.',
             'telefono.required' => 'El teléfono es obligatorio.',
             'telefono.max' => 'El teléfono no puede exceder 20 caracteres.',
+            'telefono.regex' => 'Escribe un teléfono válido de al menos 10 dígitos; puede llevar espacios, guiones o paréntesis.',
             'correo.required' => 'El correo electrónico es obligatorio; se usa para enviar las cotizaciones al cliente.',
             'correo.email' => 'El correo no tiene un formato válido.',
             'correo.max' => 'El correo no puede exceder 150 caracteres.',
@@ -93,7 +94,7 @@ class ClienteController extends Controller
         $validated = $request->validate([
             'nombre' => 'required|string|max:100',
             'apellido' => 'required|string|max:100',
-            'telefono' => 'required|string|max:20',
+            'telefono' => ['required', 'string', 'max:20', 'regex:/^\+?(?:[\s().-]*\d){10,15}[\s().-]*$/'],
             'correo' => 'nullable|email|max:150',
             'direccion' => 'nullable|string|max:255',
         ], [
@@ -103,6 +104,7 @@ class ClienteController extends Controller
             'apellido.max' => 'El apellido no puede exceder 100 caracteres.',
             'telefono.required' => 'El teléfono es obligatorio.',
             'telefono.max' => 'El teléfono no puede exceder 20 caracteres.',
+            'telefono.regex' => 'Escribe un teléfono válido de al menos 10 dígitos; puede llevar espacios, guiones o paréntesis.',
             'correo.email' => 'El correo no tiene un formato válido.',
             'correo.max' => 'El correo no puede exceder 150 caracteres.',
             'direccion.max' => 'La dirección no puede exceder 255 caracteres.',

@@ -52,7 +52,7 @@ test('filtro por cliente funciona', function () {
     Vehiculo::factory()->create(['id_cliente' => $clienteA->id_cliente, 'marca' => 'Toyota']);
     Vehiculo::factory()->create(['id_cliente' => $clienteB->id_cliente, 'marca' => 'Nissan']);
 
-    $response = $this->get(route('vehiculos.index', ['cliente_id' => $clienteA->id_cliente]));
+    $response = $this->get(route('vehiculos.index', ['cliente' => $clienteA->ulid]));
 
     $response->assertStatus(200);
     $response->assertSee('Toyota');
@@ -82,6 +82,21 @@ test('crea vehículo con datos válidos', function () {
 
     $response->assertRedirect();
     $this->assertDatabaseHas('vehiculos', ['marca' => 'Toyota', 'modelo' => 'Corolla']);
+});
+
+test('guarda placas y número de serie en mayúsculas y sin espacios sobrantes', function () {
+    $cliente = Cliente::factory()->create();
+
+    $this->post(route('vehiculos.store'), [
+        'id_cliente' => $cliente->id_cliente,
+        'marca' => 'Nissan',
+        'modelo' => 'Versa',
+        'anio' => 2019,
+        'placas' => ' abc-12-34 ',
+        'numero_serie' => '3n1cn7ad5kl812345',
+    ])->assertRedirect();
+
+    $this->assertDatabaseHas('vehiculos', ['placas' => 'ABC-12-34', 'numero_serie' => '3N1CN7AD5KL812345']);
 });
 
 test('validación falla cuando cliente no existe', function () {
@@ -134,6 +149,38 @@ test('validación falla cuando año es inválido', function () {
     $response->assertSessionHasErrors('anio');
 });
 
+test('el kilometraje no puede superar el máximo permitido al registrar un vehículo', function () {
+    $cliente = Cliente::factory()->create();
+
+    $this->post(route('vehiculos.store'), [
+        'id_cliente' => $cliente->id_cliente,
+        'marca' => 'Ford',
+        'modelo' => 'Focus',
+        'anio' => 2020,
+        'kilometraje_actual' => 10000000000,
+    ])->assertSessionHasErrors(['kilometraje_actual' => 'El kilometraje no puede superar 2,000,000 km.']);
+
+    expect(Vehiculo::query()->count())->toBe(0);
+});
+
+test('el kilometraje máximo permitido se guarda y uno mayor se rechaza al editar', function () {
+    $vehiculo = Vehiculo::factory()->create(['kilometraje_actual' => 1000]);
+    $payload = [
+        'id_cliente' => $vehiculo->id_cliente,
+        'marca' => $vehiculo->marca,
+        'modelo' => $vehiculo->modelo,
+        'anio' => $vehiculo->anio,
+    ];
+
+    $this->put(route('vehiculos.update', $vehiculo), $payload + ['kilometraje_actual' => 2000001])
+        ->assertSessionHasErrors(['kilometraje_actual' => 'El kilometraje no puede superar 2,000,000 km.']);
+    expect($vehiculo->refresh()->kilometraje_actual)->toBe(1000);
+
+    $this->put(route('vehiculos.update', $vehiculo), $payload + ['kilometraje_actual' => 2000000])
+        ->assertSessionHasNoErrors();
+    expect($vehiculo->refresh()->kilometraje_actual)->toBe(2000000);
+});
+
 // ─── SHOW ─────────────────────────────────────────────────────────────────────
 
 test('ver detalle de vehículo devuelve 200', function () {
@@ -179,8 +226,8 @@ test('ningún rol puede eliminar vehículos y el registro se conserva', function
     $vehiculo = Vehiculo::factory()->create();
 
     expect(Route::has('vehiculos.destroy'))->toBeFalse();
-    $this->delete('/vehiculos/'.$vehiculo->id_vehiculo)->assertMethodNotAllowed();
-    $this->deleteJson('/vehiculos/'.$vehiculo->id_vehiculo)->assertMethodNotAllowed();
+    $this->delete('/vehiculos/'.$vehiculo->ulid)->assertMethodNotAllowed();
+    $this->deleteJson('/vehiculos/'.$vehiculo->ulid)->assertMethodNotAllowed();
 
     $this->assertModelExists($vehiculo);
 })->with(['administrador', 'mecanico', 'recepcionista']);

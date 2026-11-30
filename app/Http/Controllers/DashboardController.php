@@ -31,10 +31,18 @@ class DashboardController extends Controller
             $counts['quotes'] = Cotizacion::query()->count();
         }
 
+        // El mecánico solo cuenta y ve los vehículos que la recepción le asignó.
         if ($roleName === 'mecanico') {
-            $counts['diagnosisQueue'] = OrdenServicio::query()->where('estado', 'en_diagnostico')->count();
-            $counts['repairQueue'] = OrdenServicio::query()->where('estado', 'en_reparacion')->count();
-            $counts['ordersToDiagnose'] = OrdenServicio::query()->where('estado', 'recibida')->count();
+            $assigned = fn () => OrdenServicio::query()->visibleTo($user);
+            $counts['diagnosisQueue'] = $assigned()->where('estado', 'en_diagnostico')->count();
+            $counts['repairQueue'] = $assigned()->where('estado', 'en_reparacion')->count();
+            $counts['ordersToDiagnose'] = $assigned()->where('estado', 'recibida')->count();
+            $orders = $assigned()
+                ->with(['vehiculo.cliente'])
+                ->whereNotIn('estado', OrdenServicio::CLOSED_STATUSES)
+                ->latest('fecha_ingreso')
+                ->limit(10)
+                ->get();
         }
 
         if ($roleName === 'recepcionista') {

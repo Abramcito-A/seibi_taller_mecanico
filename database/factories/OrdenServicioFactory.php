@@ -31,4 +31,12 @@ class OrdenServicioFactory extends Factory
             'estado' => 'recibida',
         ];
     }
+
+    /**
+     * Orden asignada a un mecánico: solo ese mecánico puede consultarla y trabajarla.
+     */
+    public function assignedTo(User $mechanic): static
+    {
+        return $this->state(fn (): array => ['id_mecanico' => $mechanic->getKey()]);
+    }
 }

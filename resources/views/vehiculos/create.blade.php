@@ -6,7 +6,7 @@
     @php
         // A dónde regresan «Volver» y «Cancelar»: la pantalla desde la que se abrió el formulario.
         $returnUrl = match (true) {
-            $origen === 'recepcion' && $lockedClient !== null => route('ordenes.create', ['cliente_id' => $lockedClient->id_cliente]),
+            $origen === 'recepcion' && $lockedClient !== null => route('ordenes.create', ['cliente' => $lockedClient->ulid]),
             $lockedClient !== null => route('clientes.show', $lockedClient),
             default => route('vehiculos.index'),
         };
@@ -52,7 +52,7 @@
                 <x-ui.input name="version" label="Versión / Trim" maxlength="100" />
                 <x-ui.input name="placas" label="Placas" maxlength="15" />
                 <x-ui.input name="numero_serie" label="Número de serie (VIN)" maxlength="50" />
-                <x-ui.input name="kilometraje_actual" label="Kilometraje actual" type="number" min="0" />
+                <x-ui.input name="kilometraje_actual" label="Kilometraje actual" type="number" min="0" max="2000000" step="1" hint="Máximo 2,000,000 km." />
             </div>
             <div class="mt-7 flex flex-col-reverse gap-3 border-t border-seibi-border pt-5 sm:flex-row sm:justify-end">
                 <x-ui.button :href="$returnUrl" variant="neutral">Cancelar</x-ui.button>

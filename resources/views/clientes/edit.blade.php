@@ -14,7 +14,7 @@
             <div class="grid grid-cols-1 gap-x-5 gap-y-5 sm:grid-cols-2">
                 <x-ui.input name="nombre" label="Nombre" :value="$cliente->nombre" required maxlength="100" autocomplete="given-name" />
                 <x-ui.input name="apellido" label="Apellido" :value="$cliente->apellido" required maxlength="100" autocomplete="family-name" />
-                <x-ui.input name="telefono" label="Teléfono" :value="$cliente->telefono" required maxlength="20" autocomplete="tel" />
+                <x-ui.input name="telefono" label="Teléfono" type="tel" inputmode="tel" :value="$cliente->telefono" required maxlength="20" autocomplete="tel" />
                 <x-ui.input name="correo" label="Correo electrónico" type="email" :value="$cliente->correo" maxlength="150" autocomplete="email" hint="A este correo se envían las cotizaciones." />
                 <div class="sm:col-span-2"><x-ui.input name="direccion" label="Dirección" :value="$cliente->direccion" maxlength="255" autocomplete="street-address" /></div>
             </div>

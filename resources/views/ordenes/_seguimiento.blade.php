@@ -300,11 +300,7 @@
                             <textarea id="avance-motivo" name="motivo" rows="3" maxlength="2000" :required="needsReason" :disabled="! needsReason" class="ui-input resize-y">{{ $isAvanceRetry ? old('motivo') : '' }}</textarea>
                         </div>
 
-                        <div class="space-y-1.5">
-                            <label for="avance-fotos" class="block text-sm font-semibold text-seibi-ink">Evidencias fotográficas</label>
-                            <input id="avance-fotos" type="file" name="fotografias[]" multiple accept="image/jpeg,image/png,image/webp" class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-seibi-workspace file:px-3 file:py-2 file:text-sm file:font-semibold file:text-seibi-ink">
-                            <p class="text-xs text-slate-500">Hasta {{ \App\Services\Reparaciones\RepairProgressService::MAX_PHOTOS }} imágenes JPEG, PNG o WebP de 5 MB como máximo. Se guardan en almacenamiento privado.</p>
-                        </div>
+                        <x-ui.photo-input id="avance-fotos" label="Evidencias fotográficas" :max="\App\Services\Reparaciones\RepairProgressService::MAX_PHOTOS" :hint="'Hasta '.\App\Services\Reparaciones\RepairProgressService::MAX_PHOTOS.' imágenes JPEG, PNG o WebP. Se guardan en almacenamiento privado.'" />
 
                         <fieldset class="space-y-2">
                             <legend class="text-sm font-semibold text-seibi-ink">Visibilidad</legend>
@@ -351,10 +347,7 @@
                             <label for="revision-descripcion" class="block text-sm font-semibold text-seibi-ink">Resultado de la revisión <span class="text-status-error" aria-hidden="true">*</span></label>
                             <textarea id="revision-descripcion" name="descripcion" rows="4" required minlength="5" maxlength="5000" class="ui-input resize-y" placeholder="Ej. Prueba de manejo sin ruidos, frenos y niveles verificados.">{{ old('formulario') === 'revision' ? old('descripcion') : '' }}</textarea>
                         </div>
-                        <div class="space-y-1.5">
-                            <label for="revision-fotos" class="block text-sm font-semibold text-seibi-ink">Fotografías</label>
-                            <input id="revision-fotos" type="file" name="fotografias[]" multiple accept="image/jpeg,image/png,image/webp" class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-seibi-workspace file:px-3 file:py-2 file:text-sm file:font-semibold file:text-seibi-ink">
-                        </div>
+                        <x-ui.photo-input id="revision-fotos" label="Fotografías" :max="\App\Services\Reparaciones\RepairProgressService::MAX_PHOTOS" />
                         <fieldset class="space-y-2">
                             <legend class="text-sm font-semibold text-seibi-ink">Visibilidad</legend>
                             <div class="grid gap-2 sm:grid-cols-2">

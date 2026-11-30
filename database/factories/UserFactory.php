@@ -19,6 +19,11 @@ class UserFactory extends Factory
     protected static ?string $password;
 
     /**
+     * Hash de la respuesta secreta de prueba («firulais»).
+     */
+    protected static ?string $securityAnswer;
+
+    /**
      * Define the model's default state.
      *
      * @return array<string, mixed>
@@ -35,8 +40,22 @@ class UserFactory extends Factory
                 ['descripcion' => 'Rol para pruebas automatizadas.'],
             )->id_rol,
             'activo' => true,
+            'telefono' => fake()->numerify('871#######'),
+            'pregunta_secreta' => User::SECURITY_QUESTIONS[0],
+            'respuesta_secreta' => static::$securityAnswer ??= Hash::make('firulais'),
             'remember_token' => Str::random(10),
         ];
+    }
+
+    /**
+     * Cuenta recién creada por el administrador: aún no elige su pregunta secreta.
+     */
+    public function withoutSecurityQuestion(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'pregunta_secreta' => null,
+            'respuesta_secreta' => null,
+        ]);
     }
 
     /**

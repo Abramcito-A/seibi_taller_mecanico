@@ -16,7 +16,7 @@
         ];
         $dashboardDescriptions = [
             'administrador' => 'Vista general de los registros y la actividad disponible en SEIBI.',
-            'mecanico' => 'Consulta vehículos y revisa las órdenes que requieren atención técnica.',
+            'mecanico' => 'Revisa y trabaja los vehículos que la recepción te asignó.',
             'recepcionista' => 'Acceso rápido a clientes, vehículos y recepción de servicio.',
         ];
     @endphp
@@ -51,38 +51,41 @@
             <a href="{{ route('usuarios.index') }}" class="font-semibold underline underline-offset-2">Gestión de usuarios</a>.
         </x-ui.alert>
     @elseif ($roleName === 'mecanico')
-        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            <x-ui.panel title="Órdenes recibidas" description="Pendientes de iniciar diagnóstico">
+        <div class="grid gap-4 sm:grid-cols-3">
+            <x-ui.panel title="Por diagnosticar" description="Recibidas, pendientes de iniciar diagnóstico">
                 <p class="text-3xl font-bold text-seibi-ink">{{ number_format($counts['ordersToDiagnose']) }}</p>
-                <x-slot:actions><x-ui.button :href="route('ordenes.index', ['estado' => 'recibida'])" variant="secondary">Ver órdenes</x-ui.button></x-slot:actions>
+                <x-slot:actions><x-ui.button :href="route('ordenes.index', ['estado' => 'recibida'])" variant="secondary">Ver</x-ui.button></x-slot:actions>
             </x-ui.panel>
-            <x-ui.panel title="Vehículos" description="Consulta expedientes y datos del vehículo">
-                <p class="text-3xl font-bold text-seibi-ink">{{ number_format($counts['vehicles']) }}</p>
-                <x-slot:actions><x-ui.button :href="route('vehiculos.index')" variant="secondary">Consultar vehículos</x-ui.button></x-slot:actions>
+            <x-ui.panel title="En diagnóstico" description="Hallazgos y cotización en curso">
+                <p class="text-3xl font-bold text-seibi-ink">{{ number_format($counts['diagnosisQueue']) }}</p>
+                <x-slot:actions><x-ui.button :href="route('ordenes.index', ['estado' => 'en_diagnostico'])" variant="secondary">Ver</x-ui.button></x-slot:actions>
             </x-ui.panel>
-            <x-ui.panel title="Clientes" description="Consulta información de contacto">
-                <p class="text-3xl font-bold text-seibi-ink">{{ number_format($counts['clients']) }}</p>
-                <x-slot:actions><x-ui.button :href="route('clientes.index')" variant="secondary">Consultar clientes</x-ui.button></x-slot:actions>
+            <x-ui.panel title="En reparación" description="Trabajos autorizados en curso">
+                <p class="text-3xl font-bold text-seibi-ink">{{ number_format($counts['repairQueue']) }}</p>
+                <x-slot:actions><x-ui.button :href="route('ordenes.index', ['estado' => 'en_reparacion'])" variant="secondary">Ver</x-ui.button></x-slot:actions>
             </x-ui.panel>
         </div>
 
-        <x-ui.panel title="Actividad técnica" description="Órdenes del taller por estado" class="mt-5">
-            <div class="grid gap-4 sm:grid-cols-2">
-                <div class="rounded-lg border border-seibi-border bg-seibi-workspace p-4">
-                    <p class="text-sm font-medium text-slate-600">En diagnóstico</p>
-                    <p class="mt-2 text-2xl font-bold text-seibi-ink">{{ number_format($counts['diagnosisQueue']) }}</p>
-                </div>
-                <div class="rounded-lg border border-seibi-border bg-seibi-workspace p-4">
-                    <p class="text-sm font-medium text-slate-600">En reparación</p>
-                    <p class="mt-2 text-2xl font-bold text-seibi-ink">{{ number_format($counts['repairQueue']) }}</p>
-                </div>
-            </div>
-            @if ($counts['diagnosisQueue'] === 0 && $counts['repairQueue'] === 0)
-                <p class="mt-4 text-sm text-slate-500">No hay órdenes pendientes de diagnóstico o reparación.</p>
+        <x-ui.panel title="Mis vehículos asignados" description="Órdenes abiertas que la recepción te asignó" class="mt-5" padding="p-0">
+            <x-slot:actions><x-ui.button :href="route('ordenes.index')" variant="secondary">Mis órdenes</x-ui.button></x-slot:actions>
+            @if ($orders->isEmpty())
+                <x-ui.empty-state title="Sin vehículos asignados" description="Cuando la recepción te asigne un vehículo aparecerá aquí." icon="car-front" />
+            @else
+                <ul class="divide-y divide-seibi-border">
+                    @foreach ($orders as $orden)
+                        <li>
+                            <a href="{{ route('ordenes.show', $orden) }}" class="flex flex-wrap items-center justify-between gap-3 px-5 py-3 hover:bg-seibi-workspace">
+                                <span class="min-w-0">
+                                    <span class="block text-sm font-semibold text-seibi-ink">{{ $orden->vehiculo->marca }} {{ $orden->vehiculo->modelo }} · {{ $orden->vehiculo->anio }}@if ($orden->vehiculo->placas) · {{ $orden->vehiculo->placas }}@endif</span>
+                                    <span class="block text-xs text-slate-500">{{ $orden->folio }} · {{ $orden->vehiculo->cliente->nombre }} {{ $orden->vehiculo->cliente->apellido }}</span>
+                                </span>
+                                <x-ui.badge>{{ \App\Models\OrdenServicio::STATUS_LABELS[$orden->estado] ?? $orden->estado }}</x-ui.badge>
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
             @endif
         </x-ui.panel>
-
-        <x-ui.alert variant="info" class="mt-5">El registro completo de diagnósticos, cotizaciones y búsqueda de autopartes se habilitará en módulos posteriores.</x-ui.alert>
     @elseif ($roleName === 'recepcionista')
         <div class="grid gap-4 sm:grid-cols-2">
             <x-ui.panel title="Clientes" description="Registro y búsqueda de clientes">
@@ -134,8 +137,8 @@
                                     <td class="px-4 py-3 text-sm font-semibold text-seibi-ink">{{ $order->folio }}</td>
                                     <td class="px-4 py-3 text-sm text-seibi-ink">{{ $order->vehiculo->cliente->nombre }} {{ $order->vehiculo->cliente->apellido }}</td>
                                     <td class="px-4 py-3 text-sm text-slate-600">{{ $order->vehiculo->marca }} {{ $order->vehiculo->modelo }}</td>
-                                    <td class="px-4 py-3 text-sm text-slate-600">{{ $order->fecha_ingreso?->format('d/m/Y H:i') }}</td>
-                                    <td class="px-4 py-3 text-sm text-slate-600">{{ $order->estado }}</td>
+                                    <td class="px-4 py-3 text-sm text-slate-600">{{ \App\Models\Cotizacion::formatForDisplay($order->fecha_ingreso, 'd/m/Y H:i') }}</td>
+                                    <td class="px-4 py-3 text-sm text-slate-600">{{ \App\Models\OrdenServicio::STATUS_LABELS[$order->estado] ?? $order->estado }}</td>
                                     <td class="px-4 py-3 text-right"><a href="{{ route('ordenes.show', $order) }}" class="text-sm font-semibold text-seibi-navy hover:underline">Expediente</a></td>
                                 </tr>
                             @endforeach

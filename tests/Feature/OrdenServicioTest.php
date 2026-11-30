@@ -3,6 +3,7 @@
 use App\Models\Cliente;
 use App\Models\Diagnostico;
 use App\Models\Evidencia;
+use App\Models\FallaComun;
 use App\Models\OrdenServicio;
 use App\Models\Role;
 use App\Models\User;
@@ -57,7 +58,7 @@ test('reception limits the number of uploaded photos', function () {
         ->all();
 
     $this->actingAs(orderModuleUser('recepcionista'))
-        ->from(route('ordenes.create', ['cliente_id' => $cliente->id_cliente]))
+        ->from(route('ordenes.create', ['cliente' => $cliente->ulid]))
         ->post(route('ordenes.store'), [
             ...makeOrderReceptionPayload($cliente, $vehiculo),
             'fotografias' => $photos,
@@ -82,6 +83,7 @@ test('reception removes stored photos and rolls back if evidence metadata fails'
     expect(fn () => $this->actingAs(orderModuleUser('recepcionista'))->post(route('ordenes.store'), [
         ...makeOrderReceptionPayload($cliente, $vehiculo),
         'fotografias' => [UploadedFile::fake()->image('initial.jpg')],
+        'descripciones_fotografias' => ['Vista frontal'],
     ]))->toThrow(RuntimeException::class, 'Metadata write failed.');
 
     $this->assertDatabaseCount('ordenes_servicio', 0);
@@ -95,7 +97,7 @@ test('reception rejects a vehicle that belongs to a different customer', functio
     $vehiculoAjeno = Vehiculo::factory()->create(['id_cliente' => $otroCliente->id_cliente]);
 
     $response = $this->actingAs(orderModuleUser('recepcionista'))
-        ->from(route('ordenes.create', ['cliente_id' => $clienteSeleccionado->id_cliente]))
+        ->from(route('ordenes.create', ['cliente' => $clienteSeleccionado->ulid]))
         ->post(route('ordenes.store'), makeOrderReceptionPayload($clienteSeleccionado, $vehiculoAjeno));
 
     $response->assertSessionHasErrors('id_vehiculo');
@@ -109,7 +111,7 @@ test('reception form lists only vehicles for the selected customer', function ()
     $otherVehicle = Vehiculo::factory()->create(['id_cliente' => $otherClient->id_cliente]);
 
     $this->actingAs(orderModuleUser('recepcionista'))
-        ->get(route('ordenes.create', ['cliente_id' => $selectedClient->id_cliente]))
+        ->get(route('ordenes.create', ['cliente' => $selectedClient->ulid]))
         ->assertOk()
         ->assertSee($selectedVehicle->marca.' '.$selectedVehicle->modelo)
         ->assertDontSee($otherVehicle->marca.' '.$otherVehicle->modelo);
@@ -140,12 +142,12 @@ test('orders can be searched by folio client vehicle and plates and filtered by 
         'modelo' => 'ModeloBusqueda',
         'placas' => 'BUS-1234',
     ]);
-    $orden = OrdenServicio::factory()->create([
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create([
         'id_vehiculo' => $vehiculo->id_vehiculo,
         'folio' => 'OS-UNICO-RECEPCION',
         'estado' => 'recibida',
     ]);
-    $otraOrden = OrdenServicio::factory()->create(['estado' => 'en_diagnostico']);
+    $otraOrden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create(['estado' => 'en_diagnostico']);
     $this->actingAs(orderModuleUser('administrador'));
 
     foreach (['OS-UNICO-RECEPCION', 'ClienteBusqueda', '5551010101', 'busqueda@example.com', 'MarcaBusqueda', 'ModeloBusqueda', 'BUS-1234'] as $term) {
@@ -199,6 +201,7 @@ test('reception stores multiple private photos and metadata without public visib
             UploadedFile::fake()->image('frente.jpg'),
             UploadedFile::fake()->image('costado.png'),
         ],
+        'descripciones_fotografias' => ['Rasguño en defensa delantera', 'Golpe en puerta izquierda'],
     ]);
 
     $orden = OrdenServicio::query()->firstOrFail();
@@ -229,7 +232,7 @@ test('reception rejects non-image files and images larger than five megabytes', 
     $vehiculo = Vehiculo::factory()->create(['id_cliente' => $cliente->id_cliente]);
 
     $response = $this->actingAs(orderModuleUser('recepcionista'))
-        ->from(route('ordenes.create', ['cliente_id' => $cliente->id_cliente]))
+        ->from(route('ordenes.create', ['cliente' => $cliente->ulid]))
         ->post(route('ordenes.store'), [
             ...makeOrderReceptionPayload($cliente, $vehiculo),
             'fotografias' => [$photo],
@@ -245,7 +248,7 @@ test('reception rejects non-image files and images larger than five megabytes', 
 
 test('authorized staff can stream a private photo only through its matching order', function () {
     Storage::fake('private');
-    $orden = OrdenServicio::factory()->create();
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create();
     $evidencia = Evidencia::factory()->create([
         'id_orden' => $orden->id_orden,
         'ruta_archivo' => 'ordenes/'.$orden->id_orden.'/recepcion/'.fake()->uuid().'.jpg',
@@ -265,8 +268,8 @@ test('authorized staff can stream a private photo only through its matching orde
 
 test('visitors and evidence belonging to another order cannot access a private photo', function () {
     Storage::fake('private');
-    $orden = OrdenServicio::factory()->create();
-    $otraOrden = OrdenServicio::factory()->create();
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create();
+    $otraOrden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create();
     $evidencia = Evidencia::factory()->create([
         'id_orden' => $otraOrden->id_orden,
         'ruta_archivo' => 'ordenes/'.$otraOrden->id_orden.'/recepcion/'.fake()->uuid().'.jpg',
@@ -284,7 +287,7 @@ test('visitors and evidence belonging to another order cannot access a private p
 
 test('evidence routes reject stored paths containing traversal segments', function () {
     Storage::fake('private');
-    $orden = OrdenServicio::factory()->create();
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create();
     $evidencia = Evidencia::factory()->create([
         'id_orden' => $orden->id_orden,
         'ruta_archivo' => 'ordenes/'.$orden->id_orden.'/recepcion/../../private/secret.jpg',
@@ -298,8 +301,8 @@ test('evidence routes reject stored paths containing traversal segments', functi
 
 test('evidence cannot reach a file of another order through relative path segments', function () {
     Storage::fake('private');
-    $orden = OrdenServicio::factory()->create();
-    $otraOrden = OrdenServicio::factory()->create();
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create();
+    $otraOrden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create();
     $archivoAjeno = 'ordenes/'.$otraOrden->id_orden.'/recepcion/0f8e2c1a-3b4d-4e5f-8a9b-0c1d2e3f4a5b.jpg';
     Storage::disk('private')->put($archivoAjeno, 'imagen de otra orden');
     $evidencia = Evidencia::factory()->create([
@@ -315,7 +318,7 @@ test('evidence cannot reach a file of another order through relative path segmen
 
 test('receptionists can consult diagnostic evidence but cannot create or change it', function () {
     Storage::fake('private');
-    $orden = OrdenServicio::factory()->create(['estado' => 'en_diagnostico']);
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create(['estado' => 'en_diagnostico']);
     $this->actingAs(orderModuleUser('mecanico'))->post(route('diagnosticos.store', $orden), [
         'titulo' => 'Balatas delanteras',
         'descripcion' => 'Desgaste avanzado.',
@@ -351,8 +354,8 @@ test('receptionists can consult diagnostic evidence but cannot create or change 
 
 test('diagnostic evidence cannot be consulted from another order by changing ids or stored paths', function () {
     Storage::fake('private');
-    $orden = OrdenServicio::factory()->create();
-    $otraOrden = OrdenServicio::factory()->create();
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create();
+    $otraOrden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create();
     $rutaAjena = 'ordenes/'.$otraOrden->id_orden.'/diagnosticos/7/'.fake()->uuid().'.jpg';
     Storage::disk('private')->put($rutaAjena, 'diagnostico de otra orden');
     $evidenciaAjena = Evidencia::factory()->create(['id_orden' => $otraOrden->id_orden, 'ruta_archivo' => $rutaAjena, 'etapa' => Evidencia::ETAPA_DIAGNOSTICO]);
@@ -371,7 +374,7 @@ test('private evidence storage is outside the Laravel-served local disk', functi
 });
 
 test('closing an order records its closing date without overwriting it', function () {
-    $orden = OrdenServicio::factory()->create([
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create([
         'estado' => 'cerrada',
         'fecha_cierre' => null,
     ]);
@@ -385,7 +388,7 @@ test('closing an order records its closing date without overwriting it', functio
 });
 
 test('mechanics can view received orders and explicitly start diagnosis with history', function () {
-    $orden = OrdenServicio::factory()->create(['estado' => 'recibida']);
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create(['estado' => 'recibida']);
     $mecanico = orderModuleUser('mecanico');
 
     $this->actingAs($mecanico)
@@ -407,7 +410,7 @@ test('mechanics can view received orders and explicitly start diagnosis with his
 });
 
 test('mechanics cannot create or edit reception data directly', function () {
-    $orden = OrdenServicio::factory()->create(['estado' => 'recibida']);
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create(['estado' => 'recibida']);
     $this->actingAs(orderModuleUser('mecanico'));
 
     $this->get(route('ordenes.create'))->assertForbidden();
@@ -419,7 +422,7 @@ test('mechanics cannot create or edit reception data directly', function () {
 });
 
 test('receptionists cannot start diagnosis or change original data after diagnosis starts', function () {
-    $orden = OrdenServicio::factory()->create(['estado' => 'recibida']);
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create(['estado' => 'recibida']);
     $this->actingAs(orderModuleUser('recepcionista'));
 
     $this->post(route('ordenes.iniciar-diagnostico', $orden))->assertForbidden();
@@ -434,10 +437,10 @@ test('receptionists cannot start diagnosis or change original data after diagnos
 });
 
 test('orders have no deletion endpoint and remain in vehicle history', function () {
-    $orden = OrdenServicio::factory()->create();
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create();
     $this->actingAs(orderModuleUser('administrador'));
 
-    $this->delete('/ordenes/'.$orden->id_orden)->assertMethodNotAllowed();
+    $this->delete('/ordenes/'.$orden->ulid)->assertMethodNotAllowed();
     $this->assertModelExists($orden);
     expect($orden->vehiculo->ordenesServicio()->count())->toBe(1);
 });
@@ -445,7 +448,7 @@ test('orders have no deletion endpoint and remain in vehicle history', function 
 test('mechanics can register a technical finding and private diagnostic evidence', function () {
     Storage::fake('private');
     $mecanico = orderModuleUser('mecanico');
-    $orden = OrdenServicio::factory()->create(['estado' => 'en_diagnostico']);
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create(['estado' => 'en_diagnostico']);
     $uuid = (string) Str::uuid();
 
     $this->actingAs($mecanico)->post(route('diagnosticos.store', $orden), [
@@ -471,7 +474,7 @@ test('technicians cannot start closed or cancelled orders', function () {
     $mecanico = orderModuleUser('mecanico');
 
     foreach (['cerrada', 'cancelada'] as $estado) {
-        $orden = OrdenServicio::factory()->create(['estado' => $estado]);
+        $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create(['estado' => $estado]);
         $this->actingAs($mecanico)
             ->post(route('ordenes.iniciar-diagnostico', $orden))
             ->assertForbidden();
@@ -480,7 +483,7 @@ test('technicians cannot start closed or cancelled orders', function () {
 });
 
 test('receptionists cannot create or edit technical findings', function () {
-    $orden = OrdenServicio::factory()->create(['estado' => 'en_diagnostico']);
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create(['estado' => 'en_diagnostico']);
     $recepcionista = orderModuleUser('recepcionista');
 
     $this->actingAs($recepcionista)
@@ -496,7 +499,7 @@ test('receptionists cannot create or edit technical findings', function () {
 
 test('diagnostic evidence and create routes reject invalid photos and unauthorized roles', function () {
     Storage::fake('private');
-    $orden = OrdenServicio::factory()->create(['estado' => 'en_diagnostico']);
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create(['estado' => 'en_diagnostico']);
     $mecanico = orderModuleUser('mecanico');
 
     $this->actingAs($mecanico)
@@ -517,7 +520,7 @@ test('diagnostic evidence and create routes reject invalid photos and unauthoriz
 test('one order can keep multiple findings and diagnostic evidence is visible to internal staff only', function () {
     Storage::fake('private');
     $mecanico = orderModuleUser('mecanico');
-    $orden = OrdenServicio::factory()->create(['estado' => 'en_diagnostico']);
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create(['estado' => 'en_diagnostico']);
 
     foreach ([
         ['titulo' => 'Balatas delanteras', 'descripcion' => 'Desgaste avanzado.', 'severidad' => 'alta'],
@@ -559,7 +562,7 @@ test('one order can keep multiple findings and diagnostic evidence is visible to
 });
 
 test('order detail keeps its fallback button and diagnosis form uses an explicit order link', function () {
-    $orden = OrdenServicio::factory()->create(['estado' => 'en_diagnostico']);
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create(['estado' => 'en_diagnostico']);
     $mecanico = orderModuleUser('mecanico');
 
     $this->actingAs($mecanico)
@@ -575,7 +578,7 @@ test('order detail keeps its fallback button and diagnosis form uses an explicit
 });
 
 test('diagnosis post redirect get returns to diagnosis section and highlight', function () {
-    $orden = OrdenServicio::factory()->create(['estado' => 'en_diagnostico']);
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create(['estado' => 'en_diagnostico']);
     $uuid = (string) Str::uuid();
 
     $response = $this->actingAs(orderModuleUser('mecanico'))
@@ -596,7 +599,7 @@ test('diagnosis post redirect get returns to diagnosis section and highlight', f
 });
 
 test('reusing the same submission uuid does not create a duplicate diagnosis', function () {
-    $orden = OrdenServicio::factory()->create(['estado' => 'en_diagnostico']);
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create(['estado' => 'en_diagnostico']);
     $uuid = (string) Str::uuid();
     $payload = [
         'envio_uuid' => $uuid,
@@ -616,7 +619,7 @@ test('reusing the same submission uuid does not create a duplicate diagnosis', f
 });
 
 test('changed content with the same uuid requires explicit confirmation before creating a new finding', function () {
-    $orden = OrdenServicio::factory()->create(['estado' => 'en_diagnostico']);
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create(['estado' => 'en_diagnostico']);
     $mecanico = orderModuleUser('mecanico');
     $uuid = (string) Str::uuid();
 
@@ -652,7 +655,7 @@ test('changed content with the same uuid requires explicit confirmation before c
 });
 
 test('different submission uuids allow identical diagnosis content', function () {
-    $orden = OrdenServicio::factory()->create(['estado' => 'en_diagnostico']);
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create(['estado' => 'en_diagnostico']);
     $mecanico = orderModuleUser('mecanico');
     $payload = [
         'titulo' => 'Contenido idéntico',
@@ -667,7 +670,7 @@ test('different submission uuids allow identical diagnosis content', function ()
 });
 
 test('validation errors preserve the diagnosis submission uuid', function () {
-    $orden = OrdenServicio::factory()->create(['estado' => 'en_diagnostico']);
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create(['estado' => 'en_diagnostico']);
     $uuid = (string) Str::uuid();
 
     $this->actingAs(orderModuleUser('mecanico'))
@@ -683,7 +686,7 @@ test('validation errors preserve the diagnosis submission uuid', function () {
 });
 
 test('diagnosis tab paginates five findings and preserves search and severity filters', function () {
-    $orden = OrdenServicio::factory()->create(['estado' => 'en_diagnostico']);
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create(['estado' => 'en_diagnostico']);
     $mecanico = orderModuleUser('mecanico');
 
     foreach (range(1, 12) as $number) {
@@ -724,7 +727,7 @@ test('diagnosis tab paginates five findings and preserves search and severity fi
 });
 
 test('diagnosis creation form has an explicit order fallback and submission uuid', function () {
-    $orden = OrdenServicio::factory()->create(['estado' => 'en_diagnostico']);
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create(['estado' => 'en_diagnostico']);
 
     $this->actingAs(orderModuleUser('mecanico'))
         ->get(route('diagnosticos.create', $orden))
@@ -738,8 +741,8 @@ test('diagnosis creation form has an explicit order fallback and submission uuid
 });
 
 test('submission status endpoint reports only a diagnosis from the matching order', function () {
-    $orden = OrdenServicio::factory()->create(['estado' => 'en_diagnostico']);
-    $otraOrden = OrdenServicio::factory()->create(['estado' => 'en_diagnostico']);
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create(['estado' => 'en_diagnostico']);
+    $otraOrden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create(['estado' => 'en_diagnostico']);
     $mecanico = orderModuleUser('mecanico');
     $uuid = (string) Str::uuid();
     $diagnostico = Diagnostico::query()->create([
@@ -773,7 +776,7 @@ test('submission status endpoint reports only a diagnosis from the matching orde
 });
 
 test('submission status endpoint requires authentication and protects recepcionista mutations', function () {
-    $orden = OrdenServicio::factory()->create(['estado' => 'en_diagnostico']);
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create(['estado' => 'en_diagnostico']);
     $uuid = (string) Str::uuid();
 
     $this->getJson(route('diagnosticos.submission-status', [$orden, $uuid]))
@@ -797,7 +800,7 @@ function makeOrderReceptionPayload(Cliente $cliente, Vehiculo $vehiculo): array
         'fecha_ingreso' => now()->format('Y-m-d H:i:s'),
         'kilometraje_ingreso' => 120000,
         'descripcion_problema' => 'El motor presenta un ruido al encender.',
-        'observaciones' => 'Recepción en el área de servicio.',
+        'id_mecanico' => orderModuleUser('mecanico')->id,
     ];
 }
 
@@ -808,5 +811,129 @@ function orderModuleUser(string $roleName): User
         ['descripcion' => 'Rol para pruebas automatizadas.'],
     );
 
+    // Un solo mecánico por prueba: es el que la recepción asigna a las órdenes de este archivo.
+    if ($roleName === 'mecanico') {
+        return User::query()->where('id_rol', $role->id_rol)->first()
+            ?? User::factory()->create(['id_rol' => $role->id_rol]);
+    }
+
     return User::factory()->create(['id_rol' => $role->id_rol]);
 }
+
+test('a mechanic only lists and opens the orders assigned to them', function () {
+    $mecanico = orderModuleUser('mecanico');
+    $otroMecanico = User::factory()->create(['id_rol' => $mecanico->id_rol]);
+    $asignada = OrdenServicio::factory()->assignedTo($mecanico)->create();
+    $ajena = OrdenServicio::factory()->assignedTo($otroMecanico)->create();
+    $sinAsignar = OrdenServicio::factory()->create(['id_mecanico' => null]);
+
+    $this->actingAs($mecanico)
+        ->get(route('ordenes.index'))
+        ->assertOk()
+        ->assertSee('Mis órdenes')
+        ->assertSee($asignada->folio)
+        ->assertDontSee($ajena->folio)
+        ->assertDontSee($sinAsignar->folio);
+
+    $this->get(route('ordenes.show', $asignada))->assertOk();
+    $this->get(route('ordenes.show', $ajena))->assertNotFound();
+    $this->get(route('ordenes.show', $sinAsignar))->assertNotFound();
+    $this->get(route('cotizaciones.index', $ajena))->assertNotFound();
+    $this->post(route('ordenes.iniciar-diagnostico', $ajena))->assertNotFound();
+    expect($ajena->fresh()->estado)->toBe('recibida');
+
+    $this->actingAs(orderModuleUser('recepcionista'))
+        ->get(route('ordenes.index'))
+        ->assertSee($asignada->folio)
+        ->assertSee($ajena->folio)
+        ->assertSee($sinAsignar->folio);
+});
+
+test('reception must assign the vehicle to an active mechanic', function (Closure $mechanicId, string $message) {
+    $cliente = Cliente::factory()->create();
+    $vehiculo = Vehiculo::factory()->create(['id_cliente' => $cliente->id_cliente]);
+
+    $this->actingAs(orderModuleUser('recepcionista'))
+        ->post(route('ordenes.store'), [
+            ...makeOrderReceptionPayload($cliente, $vehiculo),
+            'id_mecanico' => $mechanicId(),
+        ])
+        ->assertSessionHasErrors(['id_mecanico' => $message]);
+
+    $this->assertDatabaseCount('ordenes_servicio', 0);
+})->with([
+    'sin mecánico' => [fn () => null, 'Asigna el vehículo a un mecánico.'],
+    'usuario que no es mecánico' => [fn () => orderModuleUser('recepcionista')->id, 'Selecciona un mecánico activo.'],
+    'mecánico inactivo' => [fn () => tap(orderModuleUser('mecanico'), fn (User $user) => $user->update(['activo' => false]))->id, 'Selecciona un mecánico activo.'],
+]);
+
+test('reception stores the assigned mechanic and records it in the order history', function () {
+    $cliente = Cliente::factory()->create();
+    $vehiculo = Vehiculo::factory()->create(['id_cliente' => $cliente->id_cliente]);
+    $mecanico = orderModuleUser('mecanico');
+
+    $this->actingAs(orderModuleUser('recepcionista'))
+        ->post(route('ordenes.store'), makeOrderReceptionPayload($cliente, $vehiculo))
+        ->assertRedirect();
+
+    $orden = OrdenServicio::query()->firstOrFail();
+    expect($orden->id_mecanico)->toBe($mecanico->id);
+    $this->assertDatabaseHas('historial_estados', [
+        'id_orden' => $orden->id_orden,
+        'estado_nuevo' => 'recibida',
+        'comentario' => 'Recepción inicial del vehículo. Asignado a '.$mecanico->name.'.',
+    ]);
+});
+
+test('each reception photo requires its own description and keeps it', function () {
+    Storage::fake('private');
+    $cliente = Cliente::factory()->create();
+    $vehiculo = Vehiculo::factory()->create(['id_cliente' => $cliente->id_cliente]);
+    $recepcionista = orderModuleUser('recepcionista');
+
+    $this->actingAs($recepcionista)
+        ->post(route('ordenes.store'), [
+            ...makeOrderReceptionPayload($cliente, $vehiculo),
+            'fotografias' => [UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->image('b.jpg')],
+            'descripciones_fotografias' => ['Rasguño en salpicadera', ''],
+        ])
+        ->assertSessionHasErrors(['descripciones_fotografias.1' => 'Describe qué muestra la fotografía 2.']);
+    $this->assertDatabaseCount('ordenes_servicio', 0);
+    expect(Storage::disk('private')->allFiles())->toBeEmpty();
+
+    $this->actingAs($recepcionista)
+        ->post(route('ordenes.store'), [
+            ...makeOrderReceptionPayload($cliente, $vehiculo),
+            'fotografias' => [UploadedFile::fake()->image('a.jpg')],
+            'descripciones_fotografias' => ['Rasguño en salpicadera'],
+        ])
+        ->assertRedirect();
+    $orden = OrdenServicio::query()->firstOrFail();
+    $foto = $orden->evidencias()->firstOrFail();
+    expect($foto->descripcion)->toBe('Rasguño en salpicadera');
+
+    $this->actingAs($recepcionista)
+        ->put(route('ordenes.update', $orden), [
+            ...makeOrderReceptionPayload($cliente, $vehiculo),
+            'descripciones_guardadas' => [$foto->id_evidencia => 'Rasguño profundo en salpicadera'],
+        ])
+        ->assertRedirect(route('ordenes.show', $orden));
+    expect($foto->fresh()->descripcion)->toBe('Rasguño profundo en salpicadera');
+
+    $this->get(route('ordenes.show', ['orden' => $orden, 'seccion' => 'recepcion']))
+        ->assertSee('Rasguño profundo en salpicadera');
+});
+
+test('reception form offers only active common failures', function () {
+    FallaComun::query()->create(['nombre' => 'Ruido extraño en la caja', 'activa' => true]);
+    FallaComun::query()->create(['nombre' => 'Falla retirada del catálogo', 'activa' => false]);
+    $cliente = Cliente::factory()->create();
+    Vehiculo::factory()->create(['id_cliente' => $cliente->id_cliente]);
+
+    $this->actingAs(orderModuleUser('recepcionista'))
+        ->get(route('ordenes.create', ['cliente' => $cliente->ulid]))
+        ->assertOk()
+        ->assertSee('Ruido extraño en la caja')
+        ->assertDontSee('Falla retirada del catálogo')
+        ->assertDontSee('Observaciones de recepción');
+});

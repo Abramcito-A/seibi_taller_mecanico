@@ -29,7 +29,7 @@
 
     <footer class="mx-auto w-full max-w-2xl px-4 pb-10 text-xs leading-5 text-slate-500">
         <p>{{ config('seibi.workshop_name') }} · Este enlace es personal; no lo compartas.</p>
-        <p>Si tienes dudas sobre algún concepto, comunícate con el taller antes de decidir.</p>
+        <p>@yield('footer_hint', 'Si tienes dudas sobre algún concepto, comunícate con el taller antes de decidir.')</p>
     </footer>
 </body>
 </html>
