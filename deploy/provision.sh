@@ -147,4 +147,11 @@ cat > /etc/cron.d/seibi <<CRON
 CRON
 chmod 644 /etc/cron.d/seibi
 
+log "Respaldo diario de la base de datos (03:15 UTC, 14 días en /var/backups/seibi)"
+install -m 750 "$SCRIPT_DIR/scripts/backup-db.sh" /usr/local/sbin/seibi-backup-db
+cat > /etc/cron.d/seibi-backup <<'CRON'
+15 3 * * * root /usr/local/sbin/seibi-backup-db >> /var/log/seibi-backup.log 2>&1
+CRON
+chmod 644 /etc/cron.d/seibi-backup
+
 log "Listo. Siguiente paso: completar los datos de correo y proveedores en ${APP_DIR}/shared/.env y desplegar."
