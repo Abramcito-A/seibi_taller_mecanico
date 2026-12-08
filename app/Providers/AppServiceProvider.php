@@ -14,8 +14,10 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
@@ -84,6 +86,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('two-factor', fn (Request $request): Limit => Limit::perMinute(10)->by('two-factor:'.$request->ip()));
 
         RateLimiter::for('portal-fotos', fn (Request $request): Limit => Limit::perMinute(120)->by('portal-fotos:'.$request->ip()));
+
+        // Salud (/up): además de que la aplicación arranque, la base de datos debe responder. Si no, /up responde 500, el
+        // despliegue regresa a la versión anterior y el monitor externo avisa.
+        Event::listen(DiagnosingHealth::class, fn (): array => DB::select('select 1'));
 
         // Bitácora de seguridad: entradas, salidas y restablecimientos de contraseña del personal.
         Event::listen(Login::class, fn (Login $event) => $this->app->make(SecurityAuditLog::class)
