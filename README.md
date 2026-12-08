@@ -2176,6 +2176,7 @@ El estado de la Rúbrica 4 está en la [Sección 36](#36-estado-de-cumplimiento-
 | Documento | Contenido |
 | :--- | :--- |
 | [`PRUEBAS.md`](PRUEBAS.md) | **Plan de pruebas:** objetivos, alcance, estrategia, ambientes, herramientas, responsables, criterios de entrada, aceptación y salida, pruebas unitarias, de integración, E2E y de seguridad, y verificación de las pruebas. |
+| [`PRUEBAS_UNITARIAS.md`](PRUEBAS_UNITARIAS.md) | **Pruebas unitarias:** resultados por archivo (187 pruebas, 219 verificaciones), 70 comportamientos con ID, datos probados y resultado esperado, verificación por mutación y cobertura. |
 | [`CASOS_DE_PRUEBA.md`](CASOS_DE_PRUEBA.md) | **37 casos de prueba** con ID, descripción, precondiciones, pasos, resultado esperado, resultado obtenido, estado y prueba automatizada relacionada. |
 | [`REGISTRO_DE_DEFECTOS.md`](REGISTRO_DE_DEFECTOS.md) | **31 defectos** con severidad, pasos para reproducir, causa, estado y resolución (27 corregidos o resueltos y 4 mejoras abiertas, ninguna de severidad Alta). |
 
@@ -2204,7 +2205,7 @@ El estado de la Rúbrica 4 está en la [Sección 36](#36-estado-de-cumplimiento-
 | Criterio | Estado | Evidencia |
 | :--- | :---: | :--- |
 | Plan de pruebas | ✅ | `PRUEBAS.md` (objetivos, alcance, tipos, criterios, herramientas y responsables) |
-| Pruebas unitarias | ✅ | 187 pruebas; reporte de cobertura en la CI |
+| Pruebas unitarias | ✅ | 187 pruebas documentadas en `PRUEBAS_UNITARIAS.md`; reporte de cobertura en la CI |
 | Pruebas de integración | ✅ | 311 pruebas con MySQL real |
 | Pruebas funcionales / E2E | ✅ | `FlujoCompletoTest`, autenticación, recuperación y rutas seguras, y simulación en navegador |
 | Pruebas de seguridad | ✅ | Matriz OWASP ([PRUEBAS.md §11](PRUEBAS.md#11-pruebas-de-seguridad)), `SecurityInjectionTest` y verificación por mutación (§12) |

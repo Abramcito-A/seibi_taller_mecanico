@@ -98,7 +98,7 @@ Requisito: la base `seibi_db_test` en MySQL (datos de conexión en `phpunit.xml`
 
 ## 9. Pruebas unitarias
 
-Cada archivo lleva el nombre de la clase que prueba y replica su ruta dentro de `app/`.
+Cada archivo lleva el nombre de la clase que prueba y replica su ruta dentro de `app/`. El detalle de los 187 casos (ID, datos probados, resultado esperado y estado) está en [PRUEBAS_UNITARIAS.md](PRUEBAS_UNITARIAS.md).
 
 | Archivo | Pruebas | Qué cubre | Por qué importa |
 | :--- | :---: | :--- | :--- |
