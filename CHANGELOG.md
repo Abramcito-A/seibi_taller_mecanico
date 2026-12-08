@@ -10,6 +10,10 @@ Cada versión se publica con un tag `vX.Y.Z`; el tag dispara el despliegue a pro
 
 ## [Sin publicar]
 
+## [1.1.0] - 2026-12-07
+
+Calidad interna, seguridad y documentación de las Rúbricas 3 y 4.
+
 ### Agregado
 - Prueba automatizada del flujo completo (recepción → diagnóstico → cotización → autorización del cliente → reparación → listo para entrega).
 - Pruebas de seguridad de XSS, inyección SQL y CSRF.
