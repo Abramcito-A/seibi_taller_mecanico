@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\ClienteRequest;
 use App\Models\Cliente;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -49,29 +50,9 @@ class ClienteController extends Controller
         return view('clientes.create');
     }
 
-    public function store(Request $request)
+    public function store(ClienteRequest $request)
     {
-        $validated = $request->validate([
-            'nombre' => 'required|string|max:100',
-            'apellido' => 'required|string|max:100',
-            'telefono' => ['required', 'string', 'max:20', 'regex:/^\+?(?:[\s().-]*\d){10,15}[\s().-]*$/'],
-            'correo' => 'required|email|max:150',
-            'direccion' => 'nullable|string|max:255',
-        ], [
-            'nombre.required' => 'El nombre es obligatorio.',
-            'nombre.max' => 'El nombre no puede exceder 100 caracteres.',
-            'apellido.required' => 'El apellido es obligatorio.',
-            'apellido.max' => 'El apellido no puede exceder 100 caracteres.',
-            'telefono.required' => 'El teléfono es obligatorio.',
-            'telefono.max' => 'El teléfono no puede exceder 20 caracteres.',
-            'telefono.regex' => 'Escribe un teléfono válido de al menos 10 dígitos; puede llevar espacios, guiones o paréntesis.',
-            'correo.required' => 'El correo electrónico es obligatorio; se usa para enviar las cotizaciones al cliente.',
-            'correo.email' => 'El correo no tiene un formato válido.',
-            'correo.max' => 'El correo no puede exceder 150 caracteres.',
-            'direccion.max' => 'La dirección no puede exceder 255 caracteres.',
-        ]);
-
-        $cliente = Cliente::create($validated);
+        $cliente = Cliente::create($request->validated());
 
         return redirect()->route('clientes.show', $cliente)
             ->with('success', 'Cliente registrado exitosamente.');
@@ -89,28 +70,9 @@ class ClienteController extends Controller
         return view('clientes.edit', compact('cliente'));
     }
 
-    public function update(Request $request, Cliente $cliente)
+    public function update(ClienteRequest $request, Cliente $cliente)
     {
-        $validated = $request->validate([
-            'nombre' => 'required|string|max:100',
-            'apellido' => 'required|string|max:100',
-            'telefono' => ['required', 'string', 'max:20', 'regex:/^\+?(?:[\s().-]*\d){10,15}[\s().-]*$/'],
-            'correo' => 'nullable|email|max:150',
-            'direccion' => 'nullable|string|max:255',
-        ], [
-            'nombre.required' => 'El nombre es obligatorio.',
-            'nombre.max' => 'El nombre no puede exceder 100 caracteres.',
-            'apellido.required' => 'El apellido es obligatorio.',
-            'apellido.max' => 'El apellido no puede exceder 100 caracteres.',
-            'telefono.required' => 'El teléfono es obligatorio.',
-            'telefono.max' => 'El teléfono no puede exceder 20 caracteres.',
-            'telefono.regex' => 'Escribe un teléfono válido de al menos 10 dígitos; puede llevar espacios, guiones o paréntesis.',
-            'correo.email' => 'El correo no tiene un formato válido.',
-            'correo.max' => 'El correo no puede exceder 150 caracteres.',
-            'direccion.max' => 'La dirección no puede exceder 255 caracteres.',
-        ]);
-
-        $cliente->update($validated);
+        $cliente->update($request->validated());
 
         return redirect()->route('clientes.show', $cliente)
             ->with('success', 'Cliente actualizado exitosamente.');

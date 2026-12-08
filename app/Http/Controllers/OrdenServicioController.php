@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\RecepcionOrdenRequest;
 use App\Models\Cliente;
 use App\Models\Evidencia;
 use App\Models\FallaComun;
@@ -18,14 +19,13 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Throwable;
 
 class OrdenServicioController extends Controller
 {
-    private const MAX_PHOTOS = 10;
+    private const MAX_PHOTOS = RecepcionOrdenRequest::MAX_PHOTOS;
 
     private const STATUS_LABELS = OrdenServicio::STATUS_LABELS;
 
@@ -99,9 +99,9 @@ class OrdenServicioController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(RecepcionOrdenRequest $request): RedirectResponse
     {
-        $validated = $this->validateReception($request);
+        $validated = $request->validated();
         $photos = $validated['fotografias'] ?? [];
         $photoDescriptions = $validated['descripciones_fotografias'] ?? [];
         $storedPaths = [];
@@ -222,11 +222,9 @@ class OrdenServicioController extends Controller
         ]);
     }
 
-    public function update(Request $request, OrdenServicio $orden): RedirectResponse
+    public function update(RecepcionOrdenRequest $request, OrdenServicio $orden): RedirectResponse
     {
-        abort_unless($orden->estado === 'recibida', 403);
-
-        $validated = $this->validateReception($request, $orden);
+        $validated = $request->validated();
         $photos = $validated['fotografias'] ?? [];
         $photoDescriptions = $validated['descripciones_fotografias'] ?? [];
         $savedDescriptions = $validated['descripciones_guardadas'] ?? [];
@@ -327,70 +325,6 @@ class OrdenServicioController extends Controller
 
         return redirect()->route('ordenes.show', $orden)
             ->with('success', 'La orden pasó a diagnóstico.');
-    }
-
-    private function validateReception(Request $request, ?OrdenServicio $orden = null): array
-    {
-        $clientId = $request->input('id_cliente');
-        $currentMechanicId = $orden?->id_mecanico;
-
-        $validated = $request->validate([
-            'id_cliente' => ['required', 'integer', Rule::exists('clientes', 'id_cliente')],
-            'id_vehiculo' => [
-                'required',
-                'integer',
-                Rule::exists('vehiculos', 'id_vehiculo')->where('id_cliente', $clientId),
-            ],
-            'id_mecanico' => [
-                'required',
-                'integer',
-                // Mecánico activo; al corregir se acepta el ya asignado aunque después se haya desactivado.
-                function (string $attribute, mixed $value, \Closure $fail) use ($currentMechanicId): void {
-                    $isActiveMechanic = User::query()->activeMechanics()->whereKey((int) $value)->exists();
-                    if (! $isActiveMechanic && (int) $value !== (int) $currentMechanicId) {
-                        $fail('Selecciona un mecánico activo.');
-                    }
-                },
-            ],
-            'fecha_ingreso' => ['required', 'date'],
-            'quitar_fotografias' => ['nullable', 'array'],
-            'quitar_fotografias.*' => ['integer'],
-            'descripcion_problema' => ['required', 'string', 'max:5000'],
-            'fotografias' => ['nullable', 'array', 'max:'.self::MAX_PHOTOS],
-            'fotografias.*' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'descripciones_fotografias' => ['nullable', 'array'],
-            'descripciones_fotografias.*' => ['nullable', 'string', 'max:255'],
-            'descripciones_guardadas' => ['nullable', 'array'],
-            'descripciones_guardadas.*' => ['nullable', 'string', 'max:255'],
-        ], [
-            'id_mecanico.required' => 'Asigna el vehículo a un mecánico.',
-            'descripciones_fotografias.*.max' => 'La descripción de cada fotografía puede tener hasta 255 caracteres.',
-            'descripciones_guardadas.*.max' => 'La descripción de cada fotografía puede tener hasta 255 caracteres.',
-            'id_cliente.required' => 'Selecciona un cliente.',
-            'id_cliente.exists' => 'El cliente seleccionado no existe.',
-            'id_vehiculo.required' => 'Selecciona un vehículo.',
-            'id_vehiculo.exists' => 'El vehículo no pertenece al cliente seleccionado.',
-            'fecha_ingreso.required' => 'Indica la fecha y hora de ingreso.',
-            'descripcion_problema.required' => 'Describe la falla o servicio reportado.',
-            'fotografias.array' => 'Las fotografías no tienen un formato válido.',
-            'fotografias.max' => 'Puedes adjuntar hasta '.self::MAX_PHOTOS.' fotografías.',
-            'fotografias.*.image' => 'Cada archivo debe ser una imagen válida.',
-            'fotografias.*.mimes' => 'Solo se admiten imágenes JPEG, PNG o WebP.',
-            'fotografias.*.max' => 'Cada fotografía debe pesar como máximo 5 MB.',
-        ]);
-
-        // Cada fotografía nueva necesita su descripción (qué muestra: rasguño, golpe, testigo encendido, etc.).
-        $descriptionErrors = [];
-        foreach (array_keys($validated['fotografias'] ?? []) as $index) {
-            if (trim((string) ($validated['descripciones_fotografias'][$index] ?? '')) === '') {
-                $descriptionErrors["descripciones_fotografias.$index"] = 'Describe qué muestra la fotografía '.((int) $index + 1).'.';
-            }
-        }
-        if ($descriptionErrors !== []) {
-            throw ValidationException::withMessages($descriptionErrors);
-        }
-
-        return $validated;
     }
 
     /**

@@ -436,6 +436,18 @@ test('receptionists cannot start diagnosis or change original data after diagnos
         ->assertForbidden();
 });
 
+test('a reception whose diagnosis already started is forbidden before its payload is validated', function () {
+    $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create([
+        'estado' => 'en_diagnostico',
+        'descripcion_problema' => 'Ruido al frenar',
+    ]);
+
+    $response = $this->actingAs(orderModuleUser('recepcionista'))->put(route('ordenes.update', $orden), []);
+
+    $response->assertForbidden()->assertSessionHasNoErrors();
+    expect($orden->fresh()->descripcion_problema)->toBe('Ruido al frenar');
+});
+
 test('orders have no deletion endpoint and remain in vehicle history', function () {
     $orden = OrdenServicio::factory()->assignedTo(orderModuleUser('mecanico'))->create();
     $this->actingAs(orderModuleUser('administrador'));
