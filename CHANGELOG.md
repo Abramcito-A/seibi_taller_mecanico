@@ -19,6 +19,12 @@ Cada versión se publica con un tag `vX.Y.Z`; el tag dispara el despliegue a pro
 - Páginas de error propias (403, 404, 419, 429, 500 y 503) con un diseño común y acciones para continuar.
 - Mensajes de validación, autenticación y paginación en español (`lang/es`, `APP_LOCALE=es`).
 - Retrospectivas por sprint, Sprints 7 y 8 y riesgos actualizados en la sección 30 del README.
+- `composer ci`: ejecuta en local los mismos pasos que la CI (Pint, build y suite completa).
+- Guía de despliegue manual con los mismos scripts del workflow, para cuando GitHub Actions no esté disponible.
+- Casos de prueba CP-35 a CP-37 y defectos DEF-28 a DEF-31.
+
+### Corregido
+- `/up` ahora comprueba que la base de datos responda; si no, responde 500, con lo que el despliegue regresa a la versión anterior y el monitor externo avisa.
 
 ### Cambiado
 - La validación y la autorización de clientes, vehículos, recepciones y cotizaciones pasaron a Form Requests (`app/Http/Requests`). Una cotización ajena responde 404 y una ya enviada responde 403 antes de revisar los datos.

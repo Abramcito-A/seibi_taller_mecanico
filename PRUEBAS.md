@@ -2,7 +2,7 @@
 
 Plan de pruebas del sistema SEIBI: qué se prueba, cómo, con qué herramientas, con qué criterios se acepta una versión y dónde quedan las evidencias.
 
-**Estado actual:** 496 pruebas automatizadas y 1,692 verificaciones, todas aprobadas (187 unitarias y 309 de funcionalidad), ejecutadas en PHP 8.4 y 8.5. Documentos relacionados: [casos de prueba](CASOS_DE_PRUEBA.md), [registro de defectos](REGISTRO_DE_DEFECTOS.md) y [manual de usuario](MANUAL_USUARIO.md).
+**Estado actual:** 498 pruebas automatizadas y 1,696 verificaciones, todas aprobadas (187 unitarias y 311 de funcionalidad), ejecutadas en PHP 8.4 y 8.5. Documentos relacionados: [casos de prueba](CASOS_DE_PRUEBA.md), [registro de defectos](REGISTRO_DE_DEFECTOS.md) y [manual de usuario](MANUAL_USUARIO.md).
 
 ---
 
@@ -87,6 +87,7 @@ php artisan test --compact                       # suite completa
 php artisan test --compact tests/Unit            # unitarias (sin base de datos)
 php artisan test --compact tests/Feature         # integración, E2E y seguridad
 php artisan test --compact --filter="complete flow"   # una prueba concreta
+composer ci                                      # mismos pasos que la CI: Pint, build y suite completa
 ```
 
 Requisito: la base `seibi_db_test` en MySQL (datos de conexión en `phpunit.xml`).
@@ -120,12 +121,13 @@ Cada archivo lleva el nombre de la clase que prueba y replica su ruta dentro de 
 | :--- | :---: | :--- |
 | `AuthenticationTest` | 18 | Inicio de sesión con segundo factor, cuentas inactivas, límite de intentos, regeneración de sesión, destino seguro tras entrar y comando de cuentas. |
 | `TwoFactorAuthenticationTest` | 12 | Código por correo y SMS, intentos, vencimiento, cuenta desactivada a mitad del proceso y respaldo en desarrollo local. |
-| `PasswordRecoveryTest` | 26 | Recuperación por correo, SMS, llamada y pregunta secreta; proveedores Brevo y Twilio con HTTP simulado. |
-| `UserManagementTest` / `UserSessionTest` | 9 / 12 | Alta de usuarios con celular, primer acceso, reactivación de la pregunta, Mis sesiones y cierre remoto. |
+| `PasswordRecoveryTest` | 30 | Recuperación por correo, SMS, llamada y pregunta secreta; proveedores Brevo y Twilio con HTTP simulado. |
+| `UserManagementTest` / `UserSessionTest` | 10 / 12 | Alta de usuarios con celular, primer acceso, reactivación de la pregunta, Mis sesiones y cierre remoto. |
 | `ClienteTest` / `VehiculoTest` | 21 / 21 | Registro, búsqueda, validaciones (teléfono, placas y VIN) y filtros. |
-| `OrdenServicioTest` | 46 | Recepción con fotos descritas, mecánico asignado, visibilidad, diagnóstico y evidencias privadas. |
-| `CotizacionTest` / `PartSearchTest` | 16 / 56 | Cálculo de importes, conceptos por tipo, borradores, buscador de refacciones y agregado a la cotización. |
+| `OrdenServicioTest` | 47 | Recepción con fotos descritas, mecánico asignado, visibilidad, diagnóstico y evidencias privadas. |
+| `CotizacionTest` / `PartSearchTest` | 17 / 56 | Cálculo de importes, conceptos por tipo, borradores, buscador de refacciones y agregado a la cotización. |
 | `FallaComunTest` / `RoleAccessTest` / `PublicRouteKeysTest` | 4 / 14 / 9 | Catálogo de fallas, permisos por rol y URLs con ULID. |
+| `ErrorResponsesTest` / `HealthCheckTest` | 4 / 2 | Mensajes en español, respuestas JSON de error sin detalles internos, página 404 propia y salud de `/up` con la base de datos. |
 
 ### 10.2. Prueba automatizada de punta a punta
 
@@ -166,7 +168,9 @@ Cada pantalla se capturó y se registraron los errores de JavaScript, las advert
 | CSRF | Un formulario sin token responde 419 fuera del entorno de pruebas. | `SecurityInjectionTest` |
 | Tokens del portal (A02) | Formato, hash SHA-256, vencimiento y revocación del enlace del cliente. | `AccesoClienteTest` |
 | Cabeceras y configuración (A05) | CSP, `X-Frame-Options`, `nosniff`, `Permissions-Policy` y HSTS solo en producción con HTTPS. | `SecurityHeadersTest` |
-| Registro y monitoreo (A09) | La bitácora de seguridad registra los rechazos y accesos, sin contraseñas ni códigos. | `SecurityAuditLogTest` |
+| Política de contraseñas (A07) | 12 caracteres con mayúsculas, minúsculas, números y símbolos al crear, editar y restablecer; cada regla incumplida se rechaza. | `PasswordRecoveryTest`, `UserManagementTest` |
+| Manejo de errores (A05) | Las respuestas JSON 401 y 404 no revelan nombres de modelos ni rutas internas; páginas de error propias. | `ErrorResponsesTest` |
+| Registro y monitoreo (A09) | La bitácora de seguridad registra los rechazos y accesos, sin contraseñas ni códigos; `/up` responde 500 si la base de datos no responde, sin mostrar el error. | `SecurityAuditLogTest`, `HealthCheckTest` |
 | SSRF y URLs externas (A10) | Solo se aceptan enlaces `http`/`https`; nunca se descargan desde el servidor. | `DetalleCotizacionTest` |
 
 ## 12. Verificación de las pruebas
@@ -180,6 +184,8 @@ Para confirmar que las pruebas detectan errores reales, se introdujeron fallas t
 | Se quitó el límite de 5 intentos del código SMS. | Detectada por `PasswordRecoveryTest`. |
 | Se quitó el filtro de cuentas activas al enviar el enlace de recuperación. | Detectada por `PasswordRecoveryTest`. |
 | Las ULID inválidas o el número anterior abren la orden. | Detectado por `PublicRouteKeysTest` (se espera 404). |
+| Se quitó el *listener* de salud que consulta la base de datos. | Detectada por `HealthCheckTest`: esperaba 500 y obtuvo 200. |
+| La política de contraseñas se bajó a `Password::min(8)`. | Detectada: fallan 5 pruebas de `PasswordRecoveryTest` y `UserManagementTest`. |
 
 ## 13. Convenciones para escribir pruebas
 

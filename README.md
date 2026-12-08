@@ -2017,6 +2017,7 @@ php artisan test --compact tests/Unit    # solo unitarias (sin base de datos)
 | `SecurityInjectionTest` | XSS guardado en el panel y en el portal, inyección SQL en buscadores, login y rutas, y CSRF. |
 | `PublicRouteKeysTest` | URLs con ULID, 404 para el número anterior y para ULID inexistentes, y búsqueda de clientes sin exponer el número. |
 | `ErrorResponsesTest` | Mensajes de validación en español, respuestas JSON 401 y 404 sin detalles internos y páginas de error propias. |
+| `HealthCheckTest` | `/up` responde 200 con la base de datos disponible y 500, sin mostrar el error, cuando no responde. |
 | `SecurityAuditLogTest` | Bitácora de seguridad: contraseñas rechazadas, accesos completados y códigos rechazados, sin datos sensibles. |
 | `RoleAccessTest` | Permisos por rol y navegación. |
 | `ClienteTest` / `VehiculoTest` | Registro, búsqueda, validaciones y kilometraje máximo. |
@@ -2025,7 +2026,7 @@ php artisan test --compact tests/Unit    # solo unitarias (sin base de datos)
 | `PartSearchTest` | Buscador, normalización de ofertas y agregado a la cotización. |
 | `FallaComunTest` | Catálogo de fallas comunes. |
 
-**Estado actual:** 496 pruebas (187 unitarias y 309 de funcionalidad) y 1,692 verificaciones, todas aprobadas. El detalle de cada archivo, las convenciones y los pendientes están en [`PRUEBAS.md`](PRUEBAS.md). El manual de operación por rol está en [`MANUAL_USUARIO.md`](MANUAL_USUARIO.md).
+**Estado actual:** 498 pruebas (187 unitarias y 311 de funcionalidad) y 1,696 verificaciones, todas aprobadas. El detalle de cada archivo, las convenciones y los pendientes están en [`PRUEBAS.md`](PRUEBAS.md). El manual de operación por rol está en [`MANUAL_USUARIO.md`](MANUAL_USUARIO.md).
 
 ### 31.6. Comandos de Mantenimiento y Tareas Programadas
 | Comando | Función |
@@ -2076,7 +2077,7 @@ Después se completan en `/var/www/seibi/shared/.env` los datos de correo (Brevo
 ### 31.8. Integración y Despliegue Continuos (GitHub Actions)
 ```mermaid
 flowchart LR
-    PR[Pull Request] --> CI[CI: Pint + build + 496 pruebas en MySQL]
+    PR[Pull Request] --> CI[CI: Pint + build + 498 pruebas en MySQL]
     CI -->|aprobado y combinado| MAIN[main]
     MAIN --> TAG[Tag vX.Y.Z]
     TAG --> CI2[CI completa]
@@ -2090,6 +2091,8 @@ flowchart LR
 | :--- | :--- | :--- |
 | `.github/workflows/ci.yml` | Cada Pull Request y cada cambio a `main`. | Instala dependencias, revisa el formato con Pint, compila el frontend y ejecuta todas las pruebas contra MySQL 8.4. |
 | `.github/workflows/deploy.yml` | Al publicar un tag `vX.Y.Z` o manualmente desde *Actions*. | Corre la CI; si pasa, arma el paquete, lo sube por SSH y lo activa en el VPS. |
+
+**Pipeline local equivalente:** `composer ci` ejecuta los mismos pasos que `ci.yml` (Pint en modo verificación, compilación de Vite y la suite completa contra MySQL). Sirve para validar un PR cuando GitHub Actions no está disponible; la salida termina con el resumen `"result":"passed"` y el número de pruebas.
 
 **Configuración en GitHub** (*Settings → Environments → production*): secretos `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (llave privada exclusiva de despliegue; su pública va en `DEPLOY_PUBLIC_KEY` del aprovisionamiento) y `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan -t ed25519 IP_DEL_VPS`), y la variable `APP_URL`. En *Branches* se exige que la CI pase antes de combinar a `main`.
 
@@ -2105,6 +2108,18 @@ flowchart LR
 6. Seguir el workflow *Deploy* en GitHub Actions y, al terminar, crear el *Release* en GitHub con las notas del `CHANGELOG.md`.
 7. Verificación manual: iniciar sesión con MFA, abrir una orden y consultar un enlace del portal.
 
+**Despliegue manual (si GitHub Actions no está disponible):** son los mismos pasos de `deploy.yml`, ejecutados desde una terminal con la llave de despliegue:
+
+```bash
+git checkout vX.Y.Z
+composer install --no-dev --optimize-autoloader && npm ci && npm run build
+RELEASE="$(date -u +%Y%m%d%H%M%S)-vX.Y.Z"
+tar --exclude=./.git --exclude=./.github --exclude=./node_modules --exclude=./tests     --exclude=./storage --exclude=./.env --exclude='./*.xlsx' -czf "/tmp/$RELEASE.tgz" .
+scp "/tmp/$RELEASE.tgz" deploy@IP_DEL_VPS:/var/www/seibi/releases/
+ssh deploy@IP_DEL_VPS "cd /var/www/seibi/releases && mkdir $RELEASE && tar -xzf $RELEASE.tgz -C $RELEASE && rm $RELEASE.tgz     && bash $RELEASE/deploy/scripts/activate-release.sh /var/www/seibi/releases/$RELEASE"
+composer install   # restaura las dependencias de desarrollo en el equipo local
+```
+
 **Estrategia de despliegue:** versiones inmutables en `releases/` y cambio atómico del enlace `current`, sin interrupción del servicio. Las migraciones corren antes del cambio y deben ser compatibles hacia atrás.
 
 **Plan de rollback:**
@@ -2119,8 +2134,8 @@ flowchart LR
 | Registro de la aplicación | `shared/storage/logs/laravel-AAAA-MM-DD.log` (14 días) | Errores, excepciones y fallos de envío de correo, SMS o llamadas. |
 | Bitácora de seguridad | `shared/storage/logs/security-AAAA-MM-DD.log` (90 días) | Inicios de sesión, contraseñas rechazadas, bloqueos, códigos de verificación rechazados, recuperaciones y cierres de sesión, con IP y navegador. Nunca contraseñas, códigos ni tokens. |
 | Accesos web | `/var/log/nginx/seibi.access.log` y `seibi.error.log` | Peticiones HTTP, tiempos y errores del servidor web. |
-| Salud | `https://DOMINIO/up` | Responde 200 si la aplicación arranca; lo usan el despliegue y el monitor externo. |
-| Disponibilidad | Monitor externo gratuito (UptimeRobot o Better Stack) sobre `/up` cada 5 minutos | Aviso por correo si el sistema deja de responder. |
+| Salud | `https://DOMINIO/up` | Responde 200 si la aplicación arranca **y la base de datos responde** (*listener* de `DiagnosingHealth`); si no, 500 sin mostrar el error. Lo usan el despliegue (para regresar a la versión anterior) y el monitor externo. |
+| Disponibilidad | Monitor externo gratuito (UptimeRobot o Better Stack) sobre `https://seibi.sbs/up` cada 5 minutos, con palabra clave «Application up» | Aviso por correo si el sistema o la base de datos dejan de responder. Alta: crear un monitor *Keyword* con esa URL y esa palabra. |
 | Métricas del servidor | Consola de Hetzner Cloud | CPU, disco y red del VPS. |
 
 Consulta rápida en el servidor: `tail -f /var/www/seibi/shared/storage/logs/security-$(date +%F).log`.
@@ -2161,13 +2176,13 @@ El estado de la Rúbrica 4 está en la [Sección 36](#36-estado-de-cumplimiento-
 | Documento | Contenido |
 | :--- | :--- |
 | [`PRUEBAS.md`](PRUEBAS.md) | **Plan de pruebas:** objetivos, alcance, estrategia, ambientes, herramientas, responsables, criterios de entrada, aceptación y salida, pruebas unitarias, de integración, E2E y de seguridad, y verificación de las pruebas. |
-| [`CASOS_DE_PRUEBA.md`](CASOS_DE_PRUEBA.md) | **34 casos de prueba** con ID, descripción, precondiciones, pasos, resultado esperado, resultado obtenido, estado y prueba automatizada relacionada. |
-| [`REGISTRO_DE_DEFECTOS.md`](REGISTRO_DE_DEFECTOS.md) | **27 defectos** con severidad, pasos para reproducir, causa, estado y resolución (23 corregidos o resueltos y 4 mejoras abiertas, ninguna de severidad Alta). |
+| [`CASOS_DE_PRUEBA.md`](CASOS_DE_PRUEBA.md) | **37 casos de prueba** con ID, descripción, precondiciones, pasos, resultado esperado, resultado obtenido, estado y prueba automatizada relacionada. |
+| [`REGISTRO_DE_DEFECTOS.md`](REGISTRO_DE_DEFECTOS.md) | **31 defectos** con severidad, pasos para reproducir, causa, estado y resolución (27 corregidos o resueltos y 4 mejoras abiertas, ninguna de severidad Alta). |
 
 | Tipo de prueba | Evidencia |
 | :--- | :--- |
 | **Unitarias** | 187 pruebas en `tests/Unit` (modelos y servicios, sin base de datos). Cobertura medida con PCOV en la CI: artefacto «reporte-de-cobertura». |
-| **Integración** | 309 pruebas en `tests/Feature` que atraviesan rutas, middleware, validación, servicios y MySQL real. |
+| **Integración** | 311 pruebas en `tests/Feature` que atraviesan rutas, middleware, validación, servicios y MySQL real. |
 | **Funcionales / E2E** | `FlujoCompletoTest` (caso de uso principal completo, tres roles y portal del cliente) y la simulación manual en navegador real, en escritorio y celular ([PRUEBAS.md §10](PRUEBAS.md#10-pruebas-de-integración-y-funcionales-e2e)). |
 | **Seguridad** | Matriz OWASP en [PRUEBAS.md §11](PRUEBAS.md#11-pruebas-de-seguridad): autenticación, MFA, recuperación, autorización, sesiones, ULID, XSS, inyección SQL, CSRF, tokens, cabeceras y bitácora. |
 
@@ -2178,7 +2193,7 @@ El estado de la Rúbrica 4 está en la [Sección 36](#36-estado-de-cumplimiento-
 | **Despliegue en producción** | VPS de Hetzner (Ubuntu 26.04, PHP 8.5, MySQL 8.4) en **https://seibi.sbs**, con certificado de Let's Encrypt para el dominio y `www`, firewall, fail2ban, SSH solo con llave y respaldo diario de la base. | [31.7](#317-despliegue-a-producción-vps-hetzner) |
 | **CI/CD** | GitHub Actions: CI (Pint, build y pruebas en PHP 8.4 y 8.5, con cobertura) en cada PR; despliegue por SSH al publicar un tag, con cambio atómico de versión, comprobación de `/up` y regreso automático si falla. | [31.8](#318-integración-y-despliegue-continuos-github-actions) |
 | **Proceso de liberación** | Versionado semántico, [`CHANGELOG.md`](CHANGELOG.md), checklist de release, estrategia de despliegue y plan de rollback (automático y manual). | [31.9](#319-proceso-de-liberación-release) |
-| **Monitoreo y logging** | Registro de la aplicación (14 días), bitácora de seguridad (90 días), registros de Nginx, salud en `/up`, monitor externo de disponibilidad y métricas de Hetzner. | [31.10](#3110-monitoreo-y-registros) |
+| **Monitoreo y logging** | Registro de la aplicación (14 días), bitácora de seguridad (90 días), registros de Nginx, salud en `/up` (incluye la base de datos), monitor externo de disponibilidad y métricas de Hetzner. | [31.10](#3110-monitoreo-y-registros) |
 
 ## 35. Manual de Usuario
 
@@ -2188,15 +2203,15 @@ El estado de la Rúbrica 4 está en la [Sección 36](#36-estado-de-cumplimiento-
 
 | Criterio | Estado | Evidencia |
 | :--- | :---: | :--- |
-| Plan de pruebas | ✅ | `PRUEBAS.md` |
+| Plan de pruebas | ✅ | `PRUEBAS.md` (objetivos, alcance, tipos, criterios, herramientas y responsables) |
 | Pruebas unitarias | ✅ | 187 pruebas; reporte de cobertura en la CI |
-| Pruebas de integración | ✅ | 309 pruebas con MySQL real |
-| Pruebas funcionales / E2E | ✅ | `FlujoCompletoTest` y simulación en navegador |
-| Pruebas de seguridad | ✅ | Matriz OWASP y `SecurityInjectionTest` |
-| Documentación de casos de prueba | ✅ | `CASOS_DE_PRUEBA.md` |
-| Registro de defectos | ✅ | `REGISTRO_DE_DEFECTOS.md` |
-| CI/CD | ⚠️ | Workflows listos y secretos del ambiente `production` configurados; falta la primera ejecución con capturas (GitHub Actions está detenido por un bloqueo de facturación de la cuenta) |
-| Proceso de liberación | ⚠️ | Tag `v1.0.0` publicado; la versión en producción corresponde a ese código. Falta crear el Release en GitHub |
+| Pruebas de integración | ✅ | 311 pruebas con MySQL real |
+| Pruebas funcionales / E2E | ✅ | `FlujoCompletoTest`, autenticación, recuperación y rutas seguras, y simulación en navegador |
+| Pruebas de seguridad | ✅ | Matriz OWASP ([PRUEBAS.md §11](PRUEBAS.md#11-pruebas-de-seguridad)), `SecurityInjectionTest` y verificación por mutación (§12) |
+| Documentación de casos de prueba | ✅ | `CASOS_DE_PRUEBA.md` (37 casos) |
+| Registro de defectos | ✅ | `REGISTRO_DE_DEFECTOS.md` (31 defectos, ninguno de severidad Alta abierto) |
+| CI/CD | ⚠️ | Workflows `ci.yml` y `deploy.yml` listos y secretos del ambiente `production` configurados. GitHub Actions no inicia los *jobs* por un bloqueo de facturación de la cuenta (SEIBI-58). Mientras tanto, `composer ci` ejecuta los mismos pasos en local (Pint, build y 498 pruebas) y el despliegue manual usa los mismos scripts (Sección 31.9) |
+| Proceso de liberación | ⚠️ | Versionado semántico, `CHANGELOG.md`, checklist, estrategia de despliegue y plan de *rollback* documentados; tag `v1.0.0` en producción. Falta crear el *Release* de GitHub a partir del tag |
 | Despliegue en producción | ✅ | https://seibi.sbs |
-| Monitoreo y logging | ⚠️ | Bitácoras activas; falta dar de alta el monitor externo de disponibilidad |
+| Monitoreo y logging | ⚠️ | Registro de errores, bitácora de seguridad, accesos de Nginx y `/up` con revisión de la base de datos. Falta dar de alta el monitor externo de disponibilidad |
 | Manual de usuario | ✅ | `MANUAL_USUARIO.md` |
