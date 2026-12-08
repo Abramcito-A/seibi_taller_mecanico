@@ -48,7 +48,7 @@ class CreateInternalUser extends Command
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
             'role' => ['required', 'string', Rule::exists('roles', 'nombre')],
-            'password' => ['required', 'string', Password::min(12)->mixedCase()->numbers()->symbols()],
+            'password' => ['required', 'string', Password::defaults()],
         ], [
             'email.email' => 'Escribe un correo electrónico válido.',
             'email.unique' => 'Ya existe una cuenta con ese correo.',

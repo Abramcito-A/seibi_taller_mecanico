@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 use Symfony\Component\Mime\Email;
 
 class AppServiceProvider extends ServiceProvider
@@ -57,6 +58,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Política única de contraseñas (alta de usuarios, edición, restablecimiento y comando de consola): mínimo 12
+        // caracteres con mayúsculas, minúsculas, números y símbolos (OWASP ASVS 2.1).
+        Password::defaults(fn (): Password => Password::min(12)->max(255)->mixedCase()->numbers()->symbols());
+
         // Portal público de cotizaciones: limita por IP las consultas y, con más rigor, los envíos de decisión.
         RateLimiter::for('portal-cotizaciones', function (Request $request): array {
             $limits = [Limit::perMinute(30)->by('portal:'.$request->ip())];

@@ -10,7 +10,7 @@
             <x-ui.input name="name" label="Nombre" :value="old('name')" required maxlength="255" />
             <x-ui.input name="email" label="Correo electrónico" type="email" :value="old('email')" required maxlength="255" hint="Recibirá aquí el enlace si olvida su contraseña." />
             <x-ui.input name="telefono" label="Celular" type="tel" inputmode="tel" autocomplete="off" :value="old('telefono')" required maxlength="20" hint="10 dígitos. Se usa para enviarle por SMS el código de recuperación." />
-            <x-ui.input name="password" label="Contraseña inicial" type="password" required minlength="8" maxlength="255" />
+            <x-ui.input name="password" label="Contraseña inicial" type="password" required minlength="12" maxlength="255" hint="Mínimo 12 caracteres con mayúsculas, minúsculas, números y símbolos." />
             <x-ui.alert variant="info">Al entrar por primera vez, el usuario elegirá su pregunta secreta. Tú no conocerás la respuesta.</x-ui.alert>
             <x-ui.select name="id_rol" label="Rol" required>
                 <option value="" disabled @selected(old('id_rol') === null)>Selecciona un rol</option>

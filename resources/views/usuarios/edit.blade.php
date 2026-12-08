@@ -11,7 +11,7 @@
             <x-ui.input name="name" label="Nombre" :value="old('name', $usuario->name)" required maxlength="255" />
             <x-ui.input name="email" label="Correo electrónico" type="email" :value="old('email', $usuario->email)" required maxlength="255" />
             <x-ui.input name="telefono" label="Celular" type="tel" inputmode="tel" autocomplete="off" :value="old('telefono', $usuario->telefono)" required maxlength="20" hint="Se usa para enviarle por SMS el código de recuperación." />
-            <x-ui.input name="password" label="Nueva contraseña (opcional)" type="password" minlength="8" maxlength="255" />
+            <x-ui.input name="password" label="Nueva contraseña (opcional)" type="password" minlength="12" maxlength="255" hint="Mínimo 12 caracteres con mayúsculas, minúsculas, números y símbolos." />
             <fieldset class="space-y-2 rounded-lg border border-seibi-border p-4">
                 <legend class="px-1 text-sm font-semibold text-seibi-ink">Pregunta secreta</legend>
                 <p class="text-sm text-slate-600">

@@ -14,6 +14,7 @@ use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 
 uses(RefreshDatabase::class);
 
@@ -129,37 +130,56 @@ test('the emailed link lets the user set a new password once and sign in with it
     $this->post(route('password.update'), [
         'token' => $token,
         'email' => $user->email,
-        'password' => 'contrasena-nueva',
-        'password_confirmation' => 'contrasena-nueva',
+        'password' => 'Contrasena-Nueva-2026!',
+        'password_confirmation' => 'Contrasena-Nueva-2026!',
     ])->assertRedirect(route('login'))
         ->assertSessionHas('success', 'Tu contraseña se actualizó y se cerraron tus sesiones en otros dispositivos. Ya puedes iniciar sesión con la nueva.');
 
-    expect(Hash::check('contrasena-nueva', $user->fresh()->password))->toBeTrue();
+    expect(Hash::check('Contrasena-Nueva-2026!', $user->fresh()->password))->toBeTrue();
 
     $this->from(route('password.reset', ['token' => $token]))
         ->post(route('password.update'), [
             'token' => $token,
             'email' => $user->email,
-            'password' => 'otra-contrasena',
-            'password_confirmation' => 'otra-contrasena',
+            'password' => 'Otra-Contrasena-2026!',
+            'password_confirmation' => 'Otra-Contrasena-2026!',
         ])->assertSessionHasErrors('token');
 
-    expect(Hash::check('contrasena-nueva', $user->fresh()->password))->toBeTrue();
+    expect(Hash::check('Contrasena-Nueva-2026!', $user->fresh()->password))->toBeTrue();
 
-    signInWithTwoFactor($this, $user, 'contrasena-nueva')->assertRedirect(route('dashboard'));
+    signInWithTwoFactor($this, $user, 'Contrasena-Nueva-2026!')->assertRedirect(route('dashboard'));
 });
 
-test('the new password must be confirmed and have at least 8 characters', function () {
+test('the new password must be confirmed', function () {
     $user = recoveryUser();
 
     $this->from(route('password.request'))
         ->post(route('password.update'), [
             'token' => 'cualquiera',
             'email' => $user->email,
-            'password' => 'corta',
+            'password' => 'Contrasena-Nueva-2026!',
             'password_confirmation' => 'distinta',
-        ])->assertSessionHasErrors(['password' => 'La contraseña debe tener al menos 8 caracteres.']);
+        ])->assertSessionHasErrors(['password' => 'Las contraseñas no coinciden.']);
 });
+
+test('the new password must follow the password policy', function (string $password, string $message) {
+    $user = recoveryUser();
+
+    $this->from(route('password.request'))
+        ->post(route('password.update'), [
+            'token' => Password::broker()->createToken($user),
+            'email' => $user->email,
+            'password' => $password,
+            'password_confirmation' => $password,
+        ])->assertSessionHasErrors(['password' => $message]);
+
+    expect(Hash::check($password, $user->fresh()->password))->toBeFalse();
+})->with([
+    'menos de 12 caracteres' => ['Corta-2026!', 'El campo contraseña debe tener al menos 12 caracteres.'],
+    'sin mayúsculas' => ['contrasena-larga-2026!', 'El campo contraseña debe contener al menos una mayúscula y una minúscula.'],
+    'sin números' => ['Contrasena-Larga-Sin!', 'El campo contraseña debe contener al menos un número.'],
+    'sin símbolos' => ['ContrasenaLarga2026', 'El campo contraseña debe contener al menos un símbolo.'],
+]);
 
 test('a correct SMS code sent to the registered phone leads to the new password form', function () {
     $sms = fakeSmsSender();
@@ -182,11 +202,11 @@ test('a correct SMS code sent to the registered phone leads to the new password 
     $this->post(route('password.update'), [
         'token' => $reset['token'],
         'email' => $user->email,
-        'password' => 'contrasena-por-sms',
-        'password_confirmation' => 'contrasena-por-sms',
+        'password' => 'Contrasena-Sms-2026!',
+        'password_confirmation' => 'Contrasena-Sms-2026!',
     ])->assertRedirect(route('login'));
 
-    expect(Hash::check('contrasena-por-sms', $user->fresh()->password))->toBeTrue();
+    expect(Hash::check('Contrasena-Sms-2026!', $user->fresh()->password))->toBeTrue();
 });
 
 test('a wrong SMS code is rejected and the code is invalidated after five failed attempts', function () {
@@ -266,11 +286,11 @@ test('the security question accepts the answer regardless of case, accents and s
     $this->post(route('password.update'), [
         'token' => $reset['token'],
         'email' => $user->email,
-        'password' => 'contrasena-por-pregunta',
-        'password_confirmation' => 'contrasena-por-pregunta',
+        'password' => 'Contrasena-Pregunta-2026!',
+        'password_confirmation' => 'Contrasena-Pregunta-2026!',
     ])->assertRedirect(route('login'));
 
-    expect(Hash::check('contrasena-por-pregunta', $user->fresh()->password))->toBeTrue();
+    expect(Hash::check('Contrasena-Pregunta-2026!', $user->fresh()->password))->toBeTrue();
 });
 
 test('the security question locks after five wrong answers even if the next one is right', function () {
