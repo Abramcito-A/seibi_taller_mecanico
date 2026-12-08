@@ -13,7 +13,7 @@
     </x-ui.page-header>
 
     <x-ui.panel class="mb-5" title="Cliente y vehículo" description="Los vehículos disponibles se limitan al cliente seleccionado." padding="p-4 sm:p-5">
-        <div class="relative" id="cliente-combobox">
+        <div class="relative" id="cliente-combobox" data-search-url="{{ route('clientes.search') }}" data-reset-url="{{ route('ordenes.create') }}">
             <label for="cliente_busqueda" class="mb-1.5 block text-sm font-semibold text-seibi-ink">Buscar cliente por teléfono</label>
             <div class="flex gap-2">
                 <input
@@ -88,117 +88,4 @@
             </form>
         </x-ui.card>
     @endif
-
-    <script>
-        (() => {
-            const input = document.getElementById('cliente_busqueda');
-            const results = document.getElementById('cliente_resultados');
-            const status = document.getElementById('cliente_estado');
-            const clearButton = document.getElementById('limpiar_cliente');
-            let timer;
-            let highlighted = -1;
-            let matches = [];
-
-            if (!input || !results || !status) return;
-
-            const closeResults = () => {
-                results.classList.add('hidden');
-                input.setAttribute('aria-expanded', 'false');
-                highlighted = -1;
-            };
-
-            const renderResults = (items) => {
-                matches = items;
-                results.replaceChildren();
-                highlighted = -1;
-
-                if (items.length === 0) {
-                    status.textContent = input.value.trim() ? 'Sin resultados.' : '';
-                    closeResults();
-                    return;
-                }
-
-                items.forEach((cliente, index) => {
-                    const item = document.createElement('li');
-                    item.id = `cliente-opcion-${index}`;
-                    item.setAttribute('role', 'option');
-                    item.className = 'cursor-pointer px-3 py-2.5 text-sm hover:bg-seibi-workspace';
-                    item.innerHTML = `<span class="block font-semibold text-seibi-ink"></span><span class="mt-0.5 block text-xs text-slate-500"></span>`;
-                    item.querySelector('span:first-child').textContent = cliente.nombre_completo;
-                    item.querySelector('span:last-child').textContent =
-                        [cliente.telefono, cliente.correo].filter(Boolean).join(' · ');
-                    item.addEventListener('mousedown', (event) => {
-                        event.preventDefault();
-                        selectClient(cliente);
-                    });
-                    results.appendChild(item);
-                });
-
-                status.textContent = `${items.length} resultado${items.length === 1 ? '' : 's'} encontrado${items.length === 1 ? '' : 's'}.`;
-                results.classList.remove('hidden');
-                input.setAttribute('aria-expanded', 'true');
-            };
-
-            const searchClients = async () => {
-                const term = input.value.trim();
-                if (term.length < 1) {
-                    matches = [];
-                    closeResults();
-                    status.textContent = '';
-                    return;
-                }
-
-                status.textContent = 'Cargando...';
-                try {
-                    const response = await fetch(`{{ route('clientes.search') }}?q=${encodeURIComponent(term)}`, {
-                        headers: { 'Accept': 'application/json' },
-                    });
-                    if (!response.ok) throw new Error('Consulta no disponible');
-                    const payload = await response.json();
-                    renderResults(payload.data || []);
-                } catch (error) {
-                    closeResults();
-                    status.textContent = 'Error al consultar clientes.';
-                }
-            };
-
-            const selectClient = (cliente) => {
-                closeResults();
-                const url = new URL(window.location.href);
-                url.searchParams.set('cliente', cliente.id);
-                window.location.assign(url.toString());
-            };
-
-            input.addEventListener('input', () => {
-                clearTimeout(timer);
-                timer = setTimeout(searchClients, 250);
-            });
-
-            input.addEventListener('keydown', (event) => {
-                const visibleOptions = Array.from(results.children);
-                if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                    if (visibleOptions.length === 0) return;
-                    event.preventDefault();
-                    const direction = event.key === 'ArrowDown' ? 1 : -1;
-                    highlighted = (highlighted + direction + visibleOptions.length) % visibleOptions.length;
-                    visibleOptions.forEach((option, index) => option.classList.toggle('bg-seibi-workspace', index === highlighted));
-                    input.setAttribute('aria-activedescendant', visibleOptions[highlighted].id);
-                } else if (event.key === 'Enter' && highlighted >= 0) {
-                    event.preventDefault();
-                    selectClient(matches[highlighted]);
-                } else if (event.key === 'Escape') {
-                    closeResults();
-                }
-            });
-
-            clearButton?.addEventListener('click', () => {
-                window.location.assign('{{ route('ordenes.create') }}');
-            });
-
-            document.addEventListener('click', (event) => {
-                if (!document.getElementById('cliente-combobox')?.contains(event.target)) closeResults();
-            });
-        })();
-
-    </script>
 @endsection

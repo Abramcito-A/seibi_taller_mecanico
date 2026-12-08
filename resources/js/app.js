@@ -2,7 +2,10 @@ import Alpine from 'alpinejs';
 import collapse from '@alpinejs/collapse';
 import focus from '@alpinejs/focus';
 import { animate } from 'motion';
+import { initClientSearch } from './client-search';
+import { requestJson } from './http';
 import { initPhotoUploaders } from './photo-uploader';
+import { initQuotationForm } from './quotation-form';
 import {
 	ArrowLeft,
 	ArrowRight,
@@ -10,6 +13,7 @@ import {
 	Camera,
 	ChevronDown,
 	ClipboardList,
+	Clock,
 	CircleAlert,
 	CircleCheck,
 	Eye,
@@ -32,6 +36,8 @@ import {
 	Plus,
 	Save,
 	Search,
+	SearchX,
+	ServerCrash,
 	ShieldCheck,
 	Smartphone,
 	TriangleAlert,
@@ -49,6 +55,8 @@ window.Alpine = Alpine;
 Alpine.start();
 
 initPhotoUploaders();
+initQuotationForm();
+initClientSearch();
 
 document.addEventListener('click', (event) => {
 	const button = event.target.closest('[data-back-button]');
@@ -136,19 +144,11 @@ const checkProcessedDiagnosisForm = async (form) => {
 	try {
 		const controller = new AbortController();
 		const timeout = window.setTimeout(() => controller.abort(), 8000);
-		const response = await fetch(statusUrl, {
-			credentials: 'same-origin',
+		const result = await requestJson(statusUrl, {
 			cache: 'no-store',
-			headers: { Accept: 'application/json' },
 			signal: controller.signal,
-		});
-		window.clearTimeout(timeout);
-
-		if (!response.ok) {
-			throw new Error('No se pudo consultar el estado del formulario.');
-		}
-
-		const result = await response.json();
+			errorMessage: 'No se pudo consultar el estado del formulario.',
+		}).finally(() => window.clearTimeout(timeout));
 
 		if (statusIndicator) {
 			statusIndicator.classList.add('hidden');
@@ -214,6 +214,7 @@ createIcons({
 		Camera,
 		ChevronDown,
 		ClipboardList,
+		Clock,
 		CircleAlert,
 		CircleCheck,
 		Eye,
@@ -236,6 +237,8 @@ createIcons({
 		Plus,
 		Save,
 		Search,
+		SearchX,
+		ServerCrash,
 		ShieldCheck,
 		Smartphone,
 		TriangleAlert,
