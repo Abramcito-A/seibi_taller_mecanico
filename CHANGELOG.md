@@ -22,6 +22,8 @@ Cada versión se publica con un tag `vX.Y.Z`; el tag dispara el despliegue a pro
 - `composer ci`: ejecuta en local los mismos pasos que la CI (Pint, build y suite completa).
 - Guía de despliegue manual con los mismos scripts del workflow, para cuando GitHub Actions no esté disponible.
 - Casos de prueba CP-35 a CP-37 y defectos DEF-28 a DEF-31.
+- `PRUEBAS_UNITARIAS.md`: las 187 pruebas unitarias con resultados por archivo, casos PU-01 a PU-70 y verificación por mutación.
+- `RUBRICAS.md`: guía de evidencias de las Rúbricas 3 y 4, criterio por criterio, con la forma de comprobar cada uno.
 
 ### Corregido
 - `/up` ahora comprueba que la base de datos responda; si no, responde 500, con lo que el despliegue regresa a la versión anterior y el monitor externo avisa.

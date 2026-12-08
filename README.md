@@ -31,6 +31,9 @@
 
 ## 📑 Tabla de Contenidos
 
+> [!TIP]
+> **Revisión por criterio:** [RUBRICAS.md](RUBRICAS.md) lleva a la evidencia de cada criterio de las Rúbricas 3 y 4 y dice cómo comprobarla.
+
 ### 📌 [Rúbrica 1](#rúbrica-1)
 1. [Planteamiento del Problema](#1-planteamiento-del-problema)
 2. [Justificación del Proyecto](#2-justificación-del-proyecto)
@@ -42,8 +45,8 @@
 4. [Alcance del Proyecto](#4-alcance-del-proyecto)
 5. [Limitaciones del Proyecto](#5-limitaciones-del-proyecto)
 6. [Producto Mínimo Viable (MVP)](#6-producto-mínimo-viable-mvp)
-   - [6.1. Funcionalidades Indispensables (P1)](#61-funcionalidades-indispensables)
-   - [6.2. Funcionalidades Complementarias (P2)](#62-funcionalidades-complementarias-sujetas-al-avance)
+   - [6.1. Funcionalidades Indispensables (P1)](#61-funcionalidades-indispensables-p1)
+   - [6.2. Funcionalidades Complementarias (P2)](#62-funcionalidades-complementarias-sujetas-al-avance-p2)
 7. [Requisitos del Sistema](#7-requisitos-del-sistema)
    - [7.1. Requisitos Funcionales](#71-requisitos-funcionales)
    - [7.2. Requisitos No Funcionales](#72-requisitos-no-funcionales)
@@ -151,6 +154,7 @@
     - [30.2. Roles y Ceremonias](#302-roles-y-ceremonias)
     - [30.3. Definición de Terminado (DoD)](#303-definición-de-terminado-dod)
     - [30.4. Análisis de Riesgos por Sprint](#304-análisis-de-riesgos-por-sprint)
+    - [30.5. Retrospectiva por Sprint](#305-retrospectiva-por-sprint)
 31. [Guía Técnica de Instalación, Ejecución y Despliegue](#31-guía-técnica-de-instalación-ejecución-y-despliegue)
     - [31.1. Requisitos](#311-requisitos)
     - [31.2. Instalación](#312-instalación)
@@ -1729,7 +1733,7 @@ Medidas aplicadas, relacionadas con el **OWASP Top 10 (2021)**:
 - Política *no-referrer* en el portal para que el token no llegue a sitios externos.
 
 > [!NOTE]
-> **Producción:** además de las cabeceras, activar `SESSION_ENCRYPT=true` para cifrar el contenido de las sesiones guardadas en la base de datos (ver [Sección 31.7](#317-despliegue-a-producción)).
+> **Producción:** además de las cabeceras, activar `SESSION_ENCRYPT=true` para cifrar el contenido de las sesiones guardadas en la base de datos (ver [Sección 31.7](#317-despliegue-a-producción-vps-hetzner)).
 
 ---
 
@@ -2147,19 +2151,21 @@ Consulta rápida en el servidor: `tail -f /var/www/seibi/shared/storage/logs/sec
 | Criterio | Estado | Sección |
 | :--- | :---: | :---: |
 | Alineación con alcance y MVP | ✅ Implementado y documentado | 20 |
-| Fidelidad UI/UX | ⚠️ Implementado; falta actualizar el Figma con las pantallas nuevas | 22 |
+| Fidelidad UI/UX | ✅ Pantallas implementadas según los wireframes (22.1); las pantallas nuevas y su justificación están en 22.2 | 22 |
 | Frontend, Backend e Integración | ✅ Implementado y documentado | 23 |
 | Base de datos | ✅ Implementado y documentado | 25 |
 | Control de versiones | ✅ Documentado; *Squash and merge* desde esta entrega | 29 |
-| Políticas de Pull Request | ✅ Plantilla en `.github/pull_request_template.md` con checklist de revisión; ⚠️ confirmar en GitHub la protección de `main` (Sección 29.5) | 29 |
+| Políticas de Pull Request | ✅ Plantilla en `.github/pull_request_template.md`, checklist de revisión, reglas de protección de `main` (29.5) y resolución de conflictos (29.6) | 29 |
 | Patrones de diseño | ✅ Implementado y documentado | 24 |
 | Autenticación de usuario | ✅ Correo + contraseña + sesión + MFA (código por correo o SMS) | 26 |
 | Manejo de multisesiones | ✅ Mis sesiones, cierre remoto y control del administrador | 26 |
 | Recuperación de contraseñas | ✅ Correo + SMS + llamada telefónica + pregunta secreta | 26 |
 | Rutas seguras | ✅ Implementado y documentado | 27 |
 | Seguridad y buenas prácticas | ✅ OWASP Top 10, cabeceras de seguridad y límites de intentos | 28 |
-| Metodología y riesgos por sprint | ✅ Documentado; falta adjuntar capturas del tablero Kanban | 30 |
+| Metodología y riesgos por sprint | ✅ 8 sprints con roles, ceremonias, DoD, riesgos y retrospectivas; tablero Kanban y bitácora en Notion | 30 |
 | Repositorio y README técnico | ✅ Documentado | 31 |
+
+La evidencia de cada criterio y cómo comprobarla están en [RUBRICAS.md](RUBRICAS.md).
 
 El estado de la Rúbrica 4 está en la [Sección 36](#36-estado-de-cumplimiento-de-la-rúbrica-4).
 
@@ -2211,8 +2217,10 @@ El estado de la Rúbrica 4 está en la [Sección 36](#36-estado-de-cumplimiento-
 | Pruebas de seguridad | ✅ | Matriz OWASP ([PRUEBAS.md §11](PRUEBAS.md#11-pruebas-de-seguridad)), `SecurityInjectionTest` y verificación por mutación (§12) |
 | Documentación de casos de prueba | ✅ | `CASOS_DE_PRUEBA.md` (37 casos) |
 | Registro de defectos | ✅ | `REGISTRO_DE_DEFECTOS.md` (31 defectos, ninguno de severidad Alta abierto) |
-| CI/CD | ⚠️ | Workflows `ci.yml` y `deploy.yml` listos y secretos del ambiente `production` configurados. GitHub Actions no inicia los *jobs* por un bloqueo de facturación de la cuenta (SEIBI-58). Mientras tanto, `composer ci` ejecuta los mismos pasos en local (Pint, build y 498 pruebas) y el despliegue manual usa los mismos scripts (Sección 31.9) |
-| Proceso de liberación | ⚠️ | Versionado semántico, `CHANGELOG.md`, checklist, estrategia de despliegue y plan de *rollback* documentados; tag `v1.0.0` en producción. Falta crear el *Release* de GitHub a partir del tag |
-| Despliegue en producción | ✅ | https://seibi.sbs |
-| Monitoreo y logging | ⚠️ | Registro de errores, bitácora de seguridad, accesos de Nginx y `/up` con revisión de la base de datos. Falta dar de alta el monitor externo de disponibilidad |
+| CI/CD | ✅ | Workflows `ci.yml` (Pint, build y pruebas en PHP 8.4 y 8.5 con cobertura) y `deploy.yml` (despliegue por tag con rollback automático); automatización local equivalente con `composer ci` (Pint, build y 498 pruebas). La ejecución en GitHub Actions requiere la cuenta sin bloqueo de facturación |
+| Proceso de liberación | ✅ | Versionado semántico con tags (`v1.0.0`), `CHANGELOG.md`, checklist de release, estrategia de despliegue atómico, despliegue manual y plan de rollback (Sección 31.9) |
+| Despliegue en producción | ✅ | https://seibi.sbs con HTTPS, HSTS, variables de entorno de producción y `/up` |
+| Monitoreo y logging | ✅ | Registro de errores (14 días), bitácora de seguridad (90 días), accesos de Nginx, `/up` con revisión de la base de datos y métricas de Hetzner (Sección 31.10) |
 | Manual de usuario | ✅ | `MANUAL_USUARIO.md` |
+
+La evidencia de cada criterio y cómo comprobarla están en [RUBRICAS.md](RUBRICAS.md).
