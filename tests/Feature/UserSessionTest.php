@@ -117,8 +117,8 @@ test('recovering the password closes every open session of the account', functio
     $this->post(route('password.update'), [
         'token' => Password::broker()->createToken($user),
         'email' => $user->email,
-        'password' => 'contrasena-nueva',
-        'password_confirmation' => 'contrasena-nueva',
+        'password' => 'Contrasena-Nueva-2026!',
+        'password_confirmation' => 'Contrasena-Nueva-2026!',
     ])->assertRedirect(route('login'));
 
     expect(sessionExists($phone))->toBeFalse()
@@ -140,7 +140,7 @@ test('the administrator changing a password or deactivating an account closes it
 
     expect(sessionExists($phone))->toBeFalse();
 })->with([
-    'contraseña nueva' => [['password' => 'contrasena-nueva']],
+    'contraseña nueva' => [['password' => 'Contrasena-Nueva-2026!']],
     'cuenta desactivada' => [['activo' => '0']],
 ]);
 

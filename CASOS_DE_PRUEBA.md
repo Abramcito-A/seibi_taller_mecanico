@@ -2,7 +2,7 @@
 
 Casos de prueba de los flujos principales y de la seguridad. Cada caso se ejecutó **manualmente en navegador** (Edge, escritorio y celular) o **de forma automatizada** (columna «Prueba automatizada»), según se indica. Plan y criterios en [PRUEBAS.md](PRUEBAS.md); defectos en [REGISTRO_DE_DEFECTOS.md](REGISTRO_DE_DEFECTOS.md).
 
-**Última ejecución:** 30/11/2026 · versión `98ee34a` y posteriores · 485 pruebas automatizadas aprobadas.
+**Última ejecución:** 07/12/2026 · rama `feature/rubrica3-calidad` · 498 pruebas automatizadas aprobadas (CP-35 a CP-37 agregados en el Sprint 8).
 **Estado:** ✅ Aprobado · ❌ Fallido · ⏸️ Bloqueado.
 
 ## Resumen
@@ -16,8 +16,8 @@ Casos de prueba de los flujos principales y de la seguridad. Cada caso se ejecut
 | Recepción y diagnóstico | 4 | 4 |
 | Cotización y portal del cliente | 4 | 4 |
 | Reparación | 2 | 2 |
-| Seguridad | 6 | 6 |
-| **Total** | **34** | **34** |
+| Seguridad | 9 | 9 |
+| **Total** | **37** | **37** |
 
 ---
 
@@ -94,3 +94,6 @@ Casos de prueba de los flujos principales y de la seguridad. Cada caso se ejecut
 | CP-32 | CSRF | Producción | 1. Enviar el formulario de inicio de sesión sin token. | 419. | Igual al esperado. | ✅ | `SecurityInjectionTest` |
 | CP-33 | Enumeración de registros | Orden existente | 1. Abrir `/ordenes/<número>`. | 404; las URLs usan ULID. | Igual al esperado. | ✅ | `PublicRouteKeysTest` |
 | CP-34 | Cabeceras y HTTPS en producción | `https://seibi.sbs` | 1. Abrir el sitio por HTTP y revisar las cabeceras. 2. Pedir `/.env`. | Redirección a HTTPS; CSP, HSTS y `X-Frame-Options` presentes; cookies `secure` y `httponly`; `.env` responde 403. | Igual al esperado. | ✅ | `SecurityHeadersTest` y verificación manual |
+| CP-35 | Política de contraseñas | Sesión de administrador; enlace de recuperación válido | 1. Crear un usuario con la contraseña `contrasena`. 2. Editar otro con `contrasenalarga2026`. 3. Restablecer una contraseña con `Corta-2026!`, `contrasena-larga-2026!`, `Contrasena-Larga-Sin!` y `ContrasenaLarga2026`. | Cada intento se rechaza con el motivo (menos de 12 caracteres, sin mayúsculas, sin números o sin símbolos) y la contraseña no cambia. `Contrasena-Nueva-2026!` sí se acepta. | Igual al esperado (prueba automatizada). | ✅ | `PasswordRecoveryTest`, `UserManagementTest` |
+| CP-36 | Errores sin detalles internos | Sesión iniciada | 1. Pedir por `fetch` una cotización inexistente. 2. Pedir una ruta interna sin sesión. 3. Abrir una URL inexistente en el navegador. 4. Enviar un dato de tipo incorrecto. | JSON 404 «El recurso solicitado no existe…» sin el nombre del modelo; JSON 401 en español; página 404 propia con botón para volver; mensaje de validación en español. | Igual al esperado (prueba automatizada). | ✅ | `ErrorResponsesTest` |
+| CP-37 | Salud del sistema (`/up`) | Sistema en marcha | 1. Abrir `/up`. 2. Simular que la base de datos no responde y abrir `/up` de nuevo. | 200 con la base disponible; 500 «Application experiencing problems» sin mostrar el error cuando no responde. | Igual al esperado (prueba automatizada). | ✅ | `HealthCheckTest` |

@@ -17,7 +17,7 @@ function managedUserPayload(array $overrides = []): array
         'name' => 'Nuevo Mecánico',
         'email' => 'nuevo@seibi.test',
         'telefono' => '(871) 555-12-34',
-        'password' => 'contrasena-inicial',
+        'password' => 'Contrasena-Inicial-2026!',
         'id_rol' => managedRole('mecanico')->id_rol,
         'activo' => '1',
     ], $overrides);
@@ -50,6 +50,20 @@ test('creating or editing a user requires a valid phone', function (string $tele
     'vacío' => ['', 'Captura el celular: se usa para enviar el código de recuperación por SMS.'],
     'con letras' => ['871-abc-1234', 'Escribe un celular válido de al menos 10 dígitos; puede llevar espacios, guiones o paréntesis.'],
 ]);
+
+test('creating or editing a user rejects a password outside the password policy', function () {
+    $this->actingAs(User::factory()->create(['id_rol' => managedRole('administrador')->id_rol]));
+    $existing = User::factory()->create(['id_rol' => managedRole('mecanico')->id_rol]);
+    $previousHash = $existing->password;
+
+    $this->post(route('usuarios.store'), managedUserPayload(['password' => 'contrasena']))
+        ->assertSessionHasErrors(['password' => 'El campo contraseña debe tener al menos 12 caracteres.']);
+    $this->patch(route('usuarios.update', $existing), managedUserPayload(['email' => $existing->email, 'password' => 'contrasenalarga2026']))
+        ->assertSessionHasErrors(['password' => 'El campo contraseña debe contener al menos un símbolo.']);
+
+    expect(User::query()->where('email', 'nuevo@seibi.test')->exists())->toBeFalse()
+        ->and($existing->fresh()->password)->toBe($previousHash);
+});
 
 test('only the administrator can create users', function () {
     $this->actingAs(User::factory()->create(['id_rol' => managedRole('recepcionista')->id_rol]));

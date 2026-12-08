@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
  * como el «Referrer-Policy: no-referrer» del portal de cotizaciones.
  *
  * La CSP limita scripts, estilos, conexiones y formularios al propio sitio. Alpine evalúa expresiones en el navegador
- * («unsafe-eval») y algunas vistas tienen scripts en línea; las imágenes de refacciones vienen de tiendas externas por
+ * («unsafe-eval») y quedan dos manejadores de eventos en línea (onsubmit/onerror); las imágenes de refacciones vienen de tiendas externas por
  * HTTPS. Con el servidor de Vite en marcha (public/hot, solo en desarrollo) se omite la CSP, porque Vite sirve los
  * recursos desde otro origen que puede ser una dirección IPv6 que la CSP no admite.
  */

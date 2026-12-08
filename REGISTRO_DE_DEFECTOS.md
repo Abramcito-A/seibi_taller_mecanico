@@ -1,6 +1,6 @@
 # 🐞 Registro de Defectos — SEIBI
 
-Defectos encontrados durante la simulación completa en navegador (recepcionista → mecánico → cliente), las pruebas automatizadas y la puesta en producción. Cada defecto indica severidad, pasos para reproducirlo, estado y resolución.
+Defectos encontrados durante la simulación completa en navegador (recepcionista → mecánico → cliente), las pruebas automatizadas, la puesta en producción y la revisión de calidad y seguridad del Sprint 8. Cada defecto indica severidad, pasos para reproducirlo, estado y resolución.
 
 **Severidad:** **Alta** (seguridad, pérdida de datos o un flujo principal bloqueado) · **Media** (funcionalidad incorrecta con alternativa) · **Baja** (presentación o usabilidad).
 **Estado:** **Corregido** (con prueba o verificación) · **Resuelto** (configuración del entorno) · **Abierto** (pendiente, con justificación).
@@ -10,9 +10,9 @@ Defectos encontrados durante la simulación completa en navegador (recepcionista
 | Severidad | Corregidos o resueltos | Abiertos |
 | :--- | :---: | :---: |
 | Alta | 4 | 0 |
-| Media | 10 | 2 |
-| Baja | 9 | 2 |
-| **Total** | **23** | **4** |
+| Media | 12 | 2 |
+| Baja | 11 | 2 |
+| **Total** | **27** | **4** |
 
 No hay defectos de severidad Alta abiertos, que es el criterio de salida del [plan de pruebas](PRUEBAS.md#7-criterios-de-aceptación).
 
@@ -45,6 +45,10 @@ No hay defectos de severidad Alta abiertos, que es el criterio de salida del [pl
 | DEF-25 | El mecánico no recibe aviso cuando el cliente decide | Media | Cotizaciones | Abierto | Mejora |
 | DEF-26 | La recepción no captura el kilometraje de ingreso | Baja | Recepción | Abierto | Mejora |
 | DEF-27 | Textos con plurales «(s)» y folios largos | Baja | Interfaz | Abierto | Mejora |
+| DEF-28 | El panel acepta contraseñas de 8 caracteres, aunque la consola exige 12 con complejidad | Media | Seguridad | Corregido | `dd0ed67` |
+| DEF-29 | Los mensajes de validación genéricos aparecen en inglés | Baja | Interfaz | Corregido | `33799be` |
+| DEF-30 | Las respuestas JSON 404 revelan el nombre interno del modelo | Baja | Seguridad | Corregido | `33799be` |
+| DEF-31 | `/up` responde 200 aunque la base de datos no responda | Media | Monitoreo | Corregido | `61190eb` |
 
 ---
 
@@ -173,3 +177,26 @@ No hay defectos de severidad Alta abiertos, que es el criterio de salida del [pl
 
 ### DEF-27 · Plurales «(s)» y folios largos · Baja · Abierto
 - **Descripción:** textos como «1 hallazgo(s)» y folios como `OS-20261126-KJMVJWAEXU`, difíciles de dictar por teléfono.
+
+### DEF-28 · Política de contraseñas inconsistente · Media · Corregido
+- **Pasos:** como administrador, crear un usuario con la contraseña `contrasena` (10 caracteres, sin mayúsculas, números ni símbolos); o restablecer una contraseña con `abcdefgh`.
+- **Esperado:** la misma política que `seibi:user:create`: mínimo 12 caracteres con mayúsculas, minúsculas, números y símbolos.
+- **Obtenido:** el panel y el restablecimiento aceptaban cualquier contraseña de 8 caracteres o más.
+- **Causa:** cada formulario declaraba su propia regla (`min:8`); solo el comando de consola usaba la regla completa.
+- **Resolución:** política única con `Password::defaults()` en `AppServiceProvider`, usada por los cuatro puntos. Pruebas: `PasswordRecoveryTest` y `UserManagementTest`.
+
+### DEF-29 · Mensajes de validación en inglés · Baja · Corregido
+- **Pasos:** enviar un formulario con un dato de tipo incorrecto que no tenga mensaje propio (por ejemplo, un nombre que no sea texto).
+- **Obtenido:** «The nombre field must be a string.»
+- **Resolución:** traducciones en `lang/es` y `APP_LOCALE=es`. Ahora dice «El campo nombre debe ser texto.» Prueba: `ErrorResponsesTest`.
+
+### DEF-30 · El 404 en JSON revela el modelo · Baja · Corregido
+- **Pasos:** pedir por `fetch` una orden o cotización que no existe.
+- **Obtenido:** «No query results for model [App\Models\Cotizacion]», que revela la estructura interna (OWASP A05).
+- **Resolución:** las respuestas JSON 401, 403, 404, 419 y 429 usan mensajes en español sin detalles internos (`bootstrap/app.php`). Prueba: `ErrorResponsesTest`.
+
+### DEF-31 · Salud sin revisar la base de datos · Media · Corregido
+- **Pasos:** detener MySQL y abrir `/up`.
+- **Esperado:** 500, para que el despliegue regrese a la versión anterior y el monitor externo avise.
+- **Obtenido:** 200, porque `/up` solo comprobaba que la aplicación arrancara.
+- **Resolución:** un *listener* de `DiagnosingHealth` consulta la base de datos; si falla, `/up` responde 500 sin mostrar el error. Prueba: `HealthCheckTest`.

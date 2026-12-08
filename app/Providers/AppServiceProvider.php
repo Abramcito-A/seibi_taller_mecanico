@@ -14,12 +14,15 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Http\Request;
 use Illuminate\Mail\Events\MessageSending;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 use Symfony\Component\Mime\Email;
 
 class AppServiceProvider extends ServiceProvider
@@ -57,6 +60,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Política única de contraseñas (alta de usuarios, edición, restablecimiento y comando de consola): mínimo 12
+        // caracteres con mayúsculas, minúsculas, números y símbolos (OWASP ASVS 2.1).
+        Password::defaults(fn (): Password => Password::min(12)->max(255)->mixedCase()->numbers()->symbols());
+
         // Portal público de cotizaciones: limita por IP las consultas y, con más rigor, los envíos de decisión.
         RateLimiter::for('portal-cotizaciones', function (Request $request): array {
             $limits = [Limit::perMinute(30)->by('portal:'.$request->ip())];
@@ -79,6 +86,10 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('two-factor', fn (Request $request): Limit => Limit::perMinute(10)->by('two-factor:'.$request->ip()));
 
         RateLimiter::for('portal-fotos', fn (Request $request): Limit => Limit::perMinute(120)->by('portal-fotos:'.$request->ip()));
+
+        // Salud (/up): además de que la aplicación arranque, la base de datos debe responder. Si no, /up responde 500, el
+        // despliegue regresa a la versión anterior y el monitor externo avisa.
+        Event::listen(DiagnosingHealth::class, fn (): array => DB::select('select 1'));
 
         // Bitácora de seguridad: entradas, salidas y restablecimientos de contraseña del personal.
         Event::listen(Login::class, fn (Login $event) => $this->app->make(SecurityAuditLog::class)

@@ -31,6 +31,9 @@ class Cotizacion extends Model
         'sustituida' => ['label' => 'Sustituida por otra versión', 'tone' => 'neutral'],
     ];
 
+    /** Tipos de trabajo que admite una cotización. */
+    public const WORK_TYPES = ['diagnostico', 'mantenimiento', 'reparacion', 'otro'];
+
     /** Etiquetas visibles de los tipos de trabajo. */
     public const WORK_TYPE_LABELS = [
         'diagnostico' => 'Diagnóstico',

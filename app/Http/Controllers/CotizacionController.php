@@ -2,25 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\CotizacionRequest;
 use App\Models\Cotizacion;
 use App\Models\DetalleCotizacion;
 use App\Models\EventoCotizacion;
 use App\Models\OrdenServicio;
 use App\Services\Mail\MailDeliveryGuard;
-use Closure;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Throwable;
 
 class CotizacionController extends Controller
 {
-    private const WORK_TYPES = ['diagnostico', 'mantenimiento', 'reparacion', 'otro'];
+    private const WORK_TYPES = Cotizacion::WORK_TYPES;
 
     public function index(OrdenServicio $orden): View
     {
@@ -69,13 +67,12 @@ class CotizacionController extends Controller
         return redirect()->route('cotizaciones.edit', [$orden, $cotizacion]);
     }
 
-    public function store(Request $request, OrdenServicio $orden): RedirectResponse
+    public function store(CotizacionRequest $request, OrdenServicio $orden): RedirectResponse
     {
-        abort_unless(auth()->user()?->hasRole('mecanico'), 403);
         if (! $orden->diagnosticos()->exists()) {
             return $this->diagnosisRequired($orden);
         }
-        $validated = $this->validateQuotation($request);
+        $validated = $request->validated();
 
         $cotizacion = DB::transaction(function () use ($request, $orden, $validated): Cotizacion {
             $cotizacion = Cotizacion::query()->create([
@@ -143,12 +140,9 @@ class CotizacionController extends Controller
         ]);
     }
 
-    public function update(Request $request, OrdenServicio $orden, Cotizacion $cotizacion): RedirectResponse
+    public function update(CotizacionRequest $request, OrdenServicio $orden, Cotizacion $cotizacion): RedirectResponse
     {
-        abort_unless(auth()->user()?->hasRole('mecanico'), 403);
-        abort_unless((int) $cotizacion->id_orden === (int) $orden->id_orden, 404);
-        $this->ensureDraftEditable($cotizacion);
-        $validated = $this->validateQuotation($request);
+        $validated = $request->validated();
 
         $submissionKey = isset($validated['submission_token'])
             ? 'seibi:cotizacion-update:'.$cotizacion->getKey().':'.$validated['submission_token']
@@ -202,66 +196,6 @@ class CotizacionController extends Controller
 
         return redirect()->route('cotizaciones.index', $orden)
             ->with('success', 'Borrador de cotización eliminado.');
-    }
-
-    /**
-     * @return array{titulo: string, tipo: string, descripcion?: ?string, observaciones?: ?string, revision?: int, submission_token?: ?string, detalles: array<int, array<string, mixed>>}
-     */
-    private function validateQuotation(Request $request): array
-    {
-        $safeUrl = function (string $attribute, mixed $value, Closure $fail): void {
-            if (! DetalleCotizacion::isSafeExternalUrl($value)) {
-                $fail('Debe ser una dirección web válida que inicie con http:// o https://.');
-            }
-        };
-
-        $validated = $request->validate([
-            'titulo' => ['required', 'string', 'max:150'],
-            'tipo' => ['required', Rule::in(self::WORK_TYPES)],
-            'descripcion' => ['nullable', 'string', 'max:2000'],
-            'observaciones' => ['nullable', 'string', 'max:5000'],
-            'revision' => ['sometimes', 'integer', 'min:1'],
-            'submission_token' => ['nullable', 'uuid'],
-            'detalles' => ['required', 'array', 'min:1', 'max:100'],
-            'detalles.*.id_detalle' => ['nullable', 'integer', 'min:1'],
-            'detalles.*.descripcion' => ['required', 'string', 'max:255'],
-            'detalles.*.tipo_concepto' => ['required', Rule::in(DetalleCotizacion::CONCEPT_TYPES)],
-            'detalles.*.prioridad' => ['nullable', Rule::in(array_keys(DetalleCotizacion::PRIORITIES))],
-            'detalles.*.cantidad' => ['required', 'numeric', 'min:0.01', 'max:9999.99', 'regex:/^\d+(?:\.\d{1,2})?$/'],
-            'detalles.*.precio_unitario' => ['required', 'numeric', 'min:0', 'max:99999999.99', 'regex:/^\d+(?:\.\d{1,2})?$/'],
-            'detalles.*.moneda' => ['nullable', Rule::in(['MXN'])],
-            'detalles.*.tienda_origen' => ['nullable', 'string', 'max:150'],
-            'detalles.*.marca' => ['nullable', 'string', 'max:100'],
-            'detalles.*.fabricante' => ['nullable', 'string', 'max:150'],
-            'detalles.*.numero_parte' => ['nullable', 'string', 'max:100'],
-            'detalles.*.url_origen' => ['nullable', 'string', 'max:2000', $safeUrl],
-            'detalles.*.imagen_url' => ['nullable', 'string', 'max:2000', $safeUrl],
-        ], [
-            'detalles.required' => 'Agrega al menos un concepto a la cotización.',
-            'detalles.min' => 'Agrega al menos un concepto a la cotización.',
-            'detalles.*.descripcion.required' => 'La descripción del concepto es obligatoria.',
-            'detalles.*.cantidad.min' => 'La cantidad debe ser mayor que cero.',
-            'detalles.*.precio_unitario.min' => 'El precio unitario no puede ser negativo.',
-        ]);
-
-        $quantityErrors = [];
-        foreach ($validated['detalles'] as $index => $detail) {
-            $quantity = trim((string) $detail['cantidad']);
-            $type = $detail['tipo_concepto'];
-            if ($type === 'mano_obra') {
-                if (! preg_match('/^\d+(?:\.\d{1,2})?$/', $quantity) || (float) $quantity < 0.01) {
-                    $quantityErrors["detalles.$index.cantidad"] = 'Las horas deben ser decimales positivos con máximo dos decimales.';
-                }
-            } elseif (! preg_match('/^\d+(?:\.0{1,2})?$/', $quantity) || (float) $quantity < 1) {
-                $quantityErrors["detalles.$index.cantidad"] = 'Esta cantidad debe ser un número entero positivo.';
-            }
-        }
-
-        if ($quantityErrors !== []) {
-            throw ValidationException::withMessages($quantityErrors);
-        }
-
-        return $validated;
     }
 
     /**

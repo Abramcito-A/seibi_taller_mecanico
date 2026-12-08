@@ -160,6 +160,35 @@ test('mechanic edits and deletes draft quotations but historical quotations rema
     $this->assertModelMissing($draft);
 });
 
+test('a quotation from another order responds 404 and a sent quotation 403 before the payload is validated', function () {
+    $mechanic = quotationUserWithRole('mecanico');
+    $order = quotationOrder();
+    $foreignDraft = Cotizacion::factory()->create([
+        'id_orden' => quotationOrder()->id_orden,
+        'id_usuario' => $mechanic->id,
+        'estado' => 'borrador',
+        'titulo' => 'Borrador de otra orden',
+    ]);
+    $sent = Cotizacion::factory()->create([
+        'id_orden' => $order->id_orden,
+        'id_usuario' => $mechanic->id,
+        'estado' => 'enviada',
+        'decision_cliente' => 'pendiente',
+        'titulo' => 'Cotización enviada',
+    ]);
+    $this->actingAs($mechanic);
+
+    $this->put(route('cotizaciones.update', [$order, $foreignDraft]), [])
+        ->assertNotFound()
+        ->assertSessionHasNoErrors();
+    $this->putJson(route('cotizaciones.update', [$order, $sent]), [])
+        ->assertForbidden()
+        ->assertJsonPath('message', 'Solo los borradores pueden modificarse.');
+
+    expect($foreignDraft->fresh()->titulo)->toBe('Borrador de otra orden')
+        ->and($sent->fresh()->titulo)->toBe('Cotización enviada');
+});
+
 test('administrator and receptionist may consult but cannot mutate quotations', function () {
     $order = quotationOrder();
     $quotation = Cotizacion::factory()->create([
@@ -196,7 +225,7 @@ test('piece and service quantities must be integer while labor accepts decimal h
     ]]);
     $this->from(route('cotizaciones.create', $order))
         ->post(route('cotizaciones.store', $order), $piece)
-        ->assertSessionHasErrors(['detalles.0.cantidad']);
+        ->assertSessionHasErrors(['detalles.0.cantidad' => 'Esta cantidad debe ser un número entero positivo.']);
 
     $labor = quotationPayload([[
         'tipo_concepto' => 'mano_obra',

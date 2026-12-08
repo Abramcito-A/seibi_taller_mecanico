@@ -9,6 +9,7 @@ use App\Services\Auth\UserSessionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 class UserController extends Controller
@@ -49,7 +50,7 @@ class UserController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
             'telefono' => ['required', 'string', 'max:20', 'regex:'.User::PHONE_PATTERN],
-            'password' => ['required', 'string', 'min:8', 'max:255'],
+            'password' => ['required', 'string', Password::defaults()],
             'id_rol' => ['required', 'integer', Rule::exists('roles', 'id_rol')->whereIn('nombre', ['administrador', 'mecanico', 'recepcionista'])],
             'activo' => ['nullable', 'boolean'],
         ], self::VALIDATION_MESSAGES);
@@ -83,7 +84,7 @@ class UserController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($usuario->getKey())],
             'telefono' => ['required', 'string', 'max:20', 'regex:'.User::PHONE_PATTERN],
-            'password' => ['nullable', 'string', 'min:8', 'max:255'],
+            'password' => ['nullable', 'string', Password::defaults()],
             'id_rol' => ['required', 'integer', Rule::exists('roles', 'id_rol')->whereIn('nombre', ['administrador', 'mecanico', 'recepcionista'])],
             'activo' => ['required', 'boolean'],
             'reiniciar_pregunta' => ['nullable', 'boolean'],
