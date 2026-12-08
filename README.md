@@ -1319,15 +1319,29 @@ Las pantallas principales siguen la distribución del [prototipo en Figma](#13-w
 ### 23.1. Frontend
 - **Blade + Tailwind CSS v4 + Alpine.js**, compilados con **Vite**. Íconos de Lucide importados de forma selectiva.
 - **Navegación del lado del servidor:** SEIBI es un monolito MVC ([Sección 12.1](#121-arquitectura-propuesta)); las rutas las resuelve Laravel y el estado de la interfaz (modales, filtros, totales en vivo, selección de fallas) lo maneja Alpine.js. Se descartó una SPA porque el sistema no requiere actualizaciones en tiempo real y una SPA duplicaría validaciones y autenticación.
+- **Componentes reutilizables:** 16 componentes Blade en `resources/views/components/ui` (botón, campo, panel, alerta, insignia, tarjeta, paginación, diálogo de confirmación, etc.) usados en todas las pantallas; las páginas de error comparten la plantilla `layouts/error`.
+- **JavaScript por módulos:** las vistas no contienen scripts en línea; cada comportamiento vive en un módulo de `resources/js` que recibe su configuración mediante atributos `data-` (URLs y etiquetas que genera Blade):
+
+| Módulo | Responsabilidad |
+| :--- | :--- |
+| `http.js` | `requestJson()`: única forma de llamar a los endpoints JSON; agrega CSRF y encabezados, y traduce cualquier error (sin conexión, 401, 419, 422, 5xx) a un mensaje en español. |
+| `quotation-form.js` | Conceptos dinámicos, cálculo de totales en centésimas y buscador de refacciones de la cotización. |
+| `client-search.js` | Buscador accesible (combobox) de clientes en la recepción. |
+| `photo-uploader.js` | Vista previa, descripción obligatoria y límite de fotografías. |
+| `app.js` | Punto de entrada: Alpine.js, íconos, animaciones y verificación de reenvíos del diagnóstico. |
 
 ### 23.2. Backend
 - **Laravel 13 sobre PHP 8.4** con controladores delgados y la lógica de negocio en servicios (`app/Services`).
-- **Validación** en cada petición, con mensajes en español y reglas que también se aplican en el servidor aunque el formulario las oculte (por ejemplo, la cantidad fija del servicio).
+- **Validación** en cada petición, con reglas que también se aplican en el servidor aunque el formulario las oculte (por ejemplo, la cantidad fija del servicio). Los formularios principales usan **Form Requests** (`app/Http/Requests`): `ClienteRequest`, `VehiculoRequest`, `RecepcionOrdenRequest` y `CotizacionRequest` concentran reglas, mensajes, validaciones cruzadas (`after()`: descripción de cada foto, horas contra unidades enteras) y autorización (`authorize()`: una recepción solo se corrige en «Recibida», una cotización solo se edita en borrador y dentro de su orden). Así, el rechazo por permisos ocurre antes de validar los datos.
+- **Idioma:** la aplicación corre con `APP_LOCALE=es`; `lang/es/validation.php` traduce todas las reglas de Laravel y da a cada campo su nombre en pantalla («El campo año debe ser un número entero.»), de modo que ningún mensaje aparece en inglés aunque la regla no tenga un texto propio.
 - **Transacciones con bloqueo de fila** (`lockForUpdate`) en envíos, decisiones del cliente, avances de reparación y cambios de etapa, para evitar dobles registros.
-- **Manejo de errores:** páginas propias para 403 y para enlaces vencidos o inválidos del portal; las sesiones vencidas al confirmar una decisión regresan a la cotización sin registrar nada.
+- **Manejo de errores** centralizado en `bootstrap/app.php`:
+  - Páginas propias en español para **403, 404, 419, 429, 500 y 503**, más las de enlaces vencidos o inválidos del portal. La página 500 no depende de la sesión ni de la base de datos para mostrarse.
+  - Las respuestas JSON de error (401, 403, 404, 419 y 429) llegan en español; el 404 nunca revela qué modelo se buscó.
+  - Las sesiones vencidas al confirmar una decisión del portal regresan a la cotización sin registrar nada.
 
 ### 23.3. Integración entre Frontend y Backend
-Las interacciones dinámicas usan `fetch` con el token CSRF de Laravel y respuestas JSON:
+Las interacciones dinámicas llaman a los endpoints JSON siempre mediante `requestJson()` (`resources/js/http.js`), que envía `Accept: application/json` y el token CSRF, interpreta la respuesta y muestra al usuario un mensaje en español si algo falla (sin conexión, sesión terminada, página vencida, datos inválidos o error del servidor). Las acciones que crean datos llevan además una clave de idempotencia para que un doble clic no duplique el registro.
 
 | Endpoint | Uso |
 | :--- | :--- |
@@ -1340,10 +1354,13 @@ Las interacciones dinámicas usan `fetch` con el token CSRF de Laravel y respues
 > [!NOTE]
 > No se expone una API REST pública: todos los endpoints JSON son internos, requieren sesión y validan el rol. Es una decisión de arquitectura del monolito (Sección 12.1).
 
+La referencia completa de estos endpoints (parámetros, respuestas y errores), el catálogo de rutas por rol y las APIs externas que consume el backend (SerpApi, Brevo, Twilio y SMTP) está en [`API.md`](API.md).
+
 ### 23.4. Estructura del Código
 | Carpeta | Contenido |
 | :--- | :--- |
 | `app/Http/Controllers` | Controladores por módulo (clientes, vehículos, órdenes, diagnósticos, cotizaciones, envío, portal, seguimiento, usuarios, fallas comunes). |
+| `app/Http/Requests` | Form Requests: reglas, mensajes y autorización de clientes, vehículos, recepciones y cotizaciones. |
 | `app/Http/Middleware` | Rol, cuenta activa, mecánico asignado, cabeceras de seguridad del portal y sesión sin URLs privadas. |
 | `app/Services/PartSearch` | Buscador de autopartes: consulta, normalización, relevancia y compatibilidad. |
 | `app/Services/Cotizaciones` | Envío, reenvío, versiones, vencimiento y decisión del cliente. |
@@ -1351,6 +1368,9 @@ Las interacciones dinámicas usan `fetch` con el token CSRF de Laravel y respues
 | `app/Services/Mail` | Reglas que deciden si un correo puede enviarse. |
 | `app/Console/Commands` | Comandos de mantenimiento ([Sección 31.6](#316-comandos-de-mantenimiento-y-tareas-programadas)). |
 | `database/migrations` | Esquema versionado de la base de datos. |
+| `lang/es` | Mensajes de validación, acceso, contraseñas y paginación en español. |
+| `resources/views/components/ui` | Componentes Blade reutilizables. |
+| `resources/js` | Módulos de JavaScript (ver [23.1](#231-frontend)). |
 | `tests/Feature` | Pruebas automatizadas por módulo. |
 
 ---
@@ -1366,9 +1386,14 @@ Esta sección amplía la [Sección 12.3](#123-patrones-de-diseño) con los patro
 | **Adapter** | `PartSearchService` y `SerpApiOfferNormalizer`. | Convierte la respuesta de SerpApi al formato de SEIBI; cambiar de proveedor no afecta a las cotizaciones. |
 | **Strategy** | `SmsSender` (`BrevoSmsSender` / `LogSmsSender`) y `VoiceCaller` (`TwilioVoiceCaller` / `LogVoiceCaller`), elegidos en `AppServiceProvider` según `SEIBI_SMS_DRIVER` y `SEIBI_VOICE_DRIVER`. | El MFA y la recuperación dependen de la interfaz, no del proveedor: cambiar de proveedor o usar el modo simulado no modifica los flujos, y las pruebas sustituyen la estrategia por un doble. |
 | **Chain of Responsibility (Middleware)** | `auth`, `active`, `security.question`, `role`, `mechanic.assigned`, `portal.headers`, `throttle`, `SetSecurityHeaders`. | Cada filtro valida una sola condición y deja pasar la petición al siguiente; agregar una regla no modifica los controladores. |
-| **Observer** | Listener de `MessageSending` en `AppServiceProvider`. | Intercepta todos los correos del sistema para aplicar la política de envío sin tocar cada lugar que envía correo. |
-| **Factory** | Fábricas de modelos (`database/factories`), con estados como `assignedTo()`. | Genera datos consistentes para las pruebas automatizadas. |
+| **Observer** | Listeners registrados en `AppServiceProvider`: `MessageSending` (política de envío de correo) y `Login`, `Logout` y `PasswordReset` (bitácora de seguridad `SecurityAuditLog`). | Los emisores (el *mailer* y el guard de autenticación) no conocen a sus observadores: aplicar la política de correo o registrar un evento de seguridad no exige tocar cada lugar que envía correo o abre sesión. |
+| **Factory** | *Simple Factory*: los *closures* de `AppServiceProvider` que crean `SmsSender` y `VoiceCaller` según la configuración. *Object Mother*: fábricas de modelos (`database/factories`) con estados como `assignedTo()`. | El código que usa el SMS o la llamada nunca construye el proveedor ni conoce sus credenciales; las fábricas de modelos generan datos de prueba consistentes en un solo lugar. |
+| **Form Request** | `ClienteRequest`, `VehiculoRequest`, `RecepcionOrdenRequest` y `CotizacionRequest` (`app/Http/Requests`). | Separa la validación y la autorización del controlador: si la petición no está permitida o los datos no son válidos, el controlador nunca se ejecuta. |
 | **Query Scope** | `OrdenServicio::visibleTo()`, `User::activeMechanics()`, `FallaComun::activas()`, `Cliente::buscar()`. | Reglas de consulta reutilizables y con nombre; la visibilidad del mecánico se aplica igual en el listado y en el panel. |
+
+**Patrones evaluados y descartados:**
+- **Repository:** Eloquent ya funciona como una capa de acceso a datos (*Active Record*) y los *Query Scopes* dan nombre a las consultas que se repiten. Un repositorio por modelo duplicaría esa interfaz sin un segundo origen de datos que lo justifique.
+- **Singleton:** ningún servicio guarda estado compartido entre peticiones. Los servicios se registran con `bind` (una instancia nueva cada vez) para que las pruebas los sustituyan por dobles sin efectos secundarios.
 
 ---
 
@@ -1556,7 +1581,8 @@ Catálogo administrable de fallas frecuentes para la recepción.
 ### 26.1. Autenticación Implementada
 | Elemento | Implementación |
 | :--- | :--- |
-| **Credenciales** | Correo electrónico y contraseña; contraseñas con hash `bcrypt` (12 rondas). |
+| **Credenciales** | Correo electrónico (identificador único de la cuenta) y contraseña; contraseñas con hash `bcrypt` (12 rondas). |
+| **Política de contraseñas** | Mínimo 12 caracteres con mayúsculas, minúsculas, números y símbolos (`Password::defaults()` en `AppServiceProvider`). Se aplica igual al crear o editar usuarios, al restablecer la contraseña y en `seibi:user:create`. |
 | **Segundo factor (MFA)** | Código de 6 dígitos al correo de la cuenta (o por SMS si tiene celular) después de la contraseña. Ver [26.2](#262-autenticación-multifactor-mfa). |
 | **Sesión** | Guard `web` de Laravel con sesión almacenada en base de datos (`SESSION_DRIVER=database`), cookie `HttpOnly` y `SameSite=Lax`; vence tras 120 minutos de inactividad. |
 | **Protección del inicio de sesión** | Máximo 5 intentos por minuto por combinación de correo e IP; la sesión se regenera al validar la contraseña y otra vez al validar el código, y el token CSRF al salir. |
@@ -1564,6 +1590,18 @@ Catálogo administrable de fallas frecuentes para la recepción.
 | **Creación de cuentas** | No hay registro público: el administrador crea cuentas desde *Gestión de usuarios* (nombre, correo, celular, rol y contraseña inicial) o con `php artisan seibi:user:create`. |
 | **Primer acceso** | Antes de usar el sistema, el usuario elige su pregunta secreta (middleware `security.question`); el administrador nunca conoce la respuesta. |
 | **Acceso del cliente** | Sin cuenta: token aleatorio de 32 bytes en el enlace, guardado como hash SHA-256, con vencimiento y revocación. |
+
+**¿Por qué sesión y no JWT?** La rúbrica admite cualquiera de los dos tipos de token; SEIBI usa el **token de sesión** de Laravel por estas razones:
+
+| Criterio | Sesión en base de datos (elegida) | JWT |
+| :--- | :--- | :--- |
+| **Arquitectura** | El panel es un monolito Blade del mismo dominio; no hay aplicación móvil ni API pública que consuman terceros. | Pensado para clientes separados o servicios distribuidos que validan el token sin consultar al servidor. |
+| **Revocación** | Inmediata: cerrar una sesión, cambiar la contraseña o desactivar la cuenta borra la fila de `sessions` y el acceso termina en la siguiente petición (Sección 26.3). | El token sigue siendo válido hasta que vence, salvo que se mantenga una lista de revocación, lo que equivale a volver a tener estado en el servidor. |
+| **Almacenamiento en el navegador** | Cookie `HttpOnly`, `Secure` y `SameSite=Lax`: JavaScript no puede leerla, así que un XSS no puede robarla. | Suele guardarse en `localStorage`, al alcance de cualquier script de la página. |
+| **CSRF** | Cubierto por el token CSRF de Laravel en formularios y `fetch` (`resources/js/http.js`). | Necesita su propia protección si viaja en cookie. |
+| **Multisesiones** | La tabla `sessions` permite listar dispositivos y cerrarlos uno por uno. | Requiere una tabla adicional para lograr lo mismo. |
+
+El identificador de sesión es aleatorio, se regenera después de la contraseña y otra vez después del código MFA (evita la fijación de sesión) y se guarda cifrado en producción (`SESSION_ENCRYPT=true`).
 
 ### 26.2. Autenticación Multifactor (MFA)
 ```mermaid
@@ -1671,10 +1709,19 @@ Medidas aplicadas, relacionadas con el **OWASP Top 10 (2021)**:
 | **A03 Inyección** | Consultas con Eloquent y parámetros enlazados; Blade escapa toda salida; los textos dinámicos del navegador se insertan con `textContent`. |
 | **A04 Diseño inseguro** | Decisiones del cliente de una sola vez, publicaciones del seguimiento no editables, versiones en lugar de ediciones y transacciones con bloqueo. |
 | **A05 Configuración insegura** | Secretos solo en `.env` (excluido del repositorio); cookies `HttpOnly`/`SameSite`; `SESSION_SECURE_COOKIE` en producción; proxies de confianza limitados a la misma máquina; cabeceras CSP, `X-Frame-Options`, `nosniff`, `Permissions-Policy` y HSTS en todas las páginas. |
-| **A07 Fallas de identificación** | Verificación en dos pasos, límite de intentos (inicio de sesión, códigos y pregunta secreta), regeneración de sesión, cierre de sesiones al cambiar la contraseña, respuestas que no revelan qué cuentas existen y cuentas desactivables. |
+| **A07 Fallas de identificación** | Política única de contraseñas (12 caracteres con mayúsculas, minúsculas, números y símbolos), verificación en dos pasos, límite de intentos (inicio de sesión, códigos y pregunta secreta), regeneración de sesión, cierre de sesiones al cambiar la contraseña, respuestas que no revelan qué cuentas existen y cuentas desactivables. |
 | **A08 Integridad de datos** | Archivos con nombre UUID generado por el servidor, validación de tipo MIME y tamaño (5 MB) y rechazo de rutas con `..`. |
 | **A09 Registro y monitoreo** | Bitácora de eventos de la cotización, historial de estados de la orden y registro de fallos de envío de correo, sin guardar credenciales ni tokens. |
 | **A10 SSRF** | Las URLs externas (comercio e imagen) se aceptan solo con esquema `http`/`https` y no se descargan desde el servidor. |
+
+**Validación y saneamiento de entradas:**
+- Toda escritura pasa por reglas del servidor (`FormRequest` o `validate()`); el navegador solo adelanta la ayuda visual.
+- Asignación masiva cerrada: cada modelo declara `$fillable` y los controladores guardan solo `$request->validated()`.
+- Los textos se recortan y normalizan antes de guardarse (teléfonos, correos en minúsculas, respuestas secretas sin acentos ni espacios), y los números y montos se validan con expresiones regulares y rangos.
+- Única consulta SQL escrita a mano: `Cliente::buscar()`, con el valor enlazado como parámetro (`whereRaw(..., [$valor])`).
+- Las contraseñas y respuestas secretas nunca se devuelven al formulario (`dontFlash` en `bootstrap/app.php`).
+
+**Variables de entorno:** las credenciales (base de datos, SerpApi, Brevo, Twilio, `APP_KEY`) solo existen en `.env`, que está en `.gitignore`. El código las lee mediante `config()`, nunca con `env()` fuera de `config/`, para que funcione la caché de configuración. En el servidor, `.env` vive en `shared/` con permisos `640` y cada versión lo enlaza (Sección 31.7).
 
 **Otras prácticas:**
 - Protección CSRF en todos los formularios y peticiones `fetch`.
@@ -1764,7 +1811,13 @@ Reglas por configurar en GitHub (*Settings → Branches → Branch protection ru
 ## 30. Metodología y Análisis de Riesgos por Sprint
 
 ### 30.1. Organización de los Sprints
-Se aplicó la metodología **Kanban iterativa** de la [Sección 9](#9-metodología-de-desarrollo-y-responsabilidades) en sprints de aproximadamente una semana. Los periodos corresponden a las fechas del historial del repositorio:
+Se aplicó la metodología **Kanban iterativa** de la [Sección 9](#9-metodología-de-desarrollo-y-responsabilidades) en sprints de aproximadamente una semana. Los periodos corresponden a las fechas del historial del repositorio.
+
+**Tablero y bitácora:** el trabajo se gestiona en Notion ([proyecto SEIBI](https://app.notion.com/p/4148d715702381a38b01caf59a7a8f59)), con el tablero Kanban *SEIBI — Tablero de desarrollo* (tarjetas `SEIBI-n` con sprint, prioridad, PR y nivel de verificación), la bitácora semanal y la matriz de riesgos. Reglas del tablero:
+- Límite de trabajo en curso (WIP) de **2 tarjetas**, por tratarse de una sola persona.
+- Una tarjeta pasa a *Hecho* solo con evidencia de verificación: prueba automatizada, PR integrado o comprobación en producción.
+- Cada defecto encontrado se registra como tarjeta propia, ligada a la prueba que lo cubre.
+- Cada semana se agrega una entrada a la bitácora con lo logrado, los problemas y los siguientes pasos.
 
 | Sprint | Periodo | Objetivo | Resultado (evidencia) |
 | :---: | :--- | :--- | :--- |
@@ -1774,6 +1827,8 @@ Se aplicó la metodología **Kanban iterativa** de la [Sección 9](#9-metodolog�
 | **4** | 10 – 16 nov 2026 | Gestión de usuarios, consolidación y primera integración. | PR #1. |
 | **5** | 17 – 20 nov 2026 | Envío por correo, autorización del cliente y seguimiento de reparación. | PR #2. |
 | **6** | 21 – 23 nov 2026 | Mejoras del mecánico, pulido de módulos y cambios de roles. | PR #3, PR #4 y rama `feature/pruebas-funciones-faltantes`. |
+| **7** | 24 – 30 nov 2026 | MFA, recuperación por cuatro métodos, multisesiones, ULID en las URLs, pruebas de seguridad, CI/CD y despliegue en producción. | SEIBI-45, 46 y 47; PR #5 y #6; etiqueta `v1.0.0`; sistema en `https://seibi.sbs`. |
+| **8** | 1 – 7 dic 2026 | Calidad del código y de la experiencia: Form Requests, mensajes en español, páginas de error, módulos JavaScript, política de contraseñas y documentación de la Rúbrica 3. | Rama `feature/rubrica3-calidad` y su PR. |
 
 ### 30.2. Roles y Ceremonias
 | Rol | Responsabilidad |
@@ -1789,7 +1844,7 @@ Por tratarse de un desarrollo individual ([Sección 9.3](#93-responsabilidades-d
 | **Planeación del sprint** | Inicio de semana | Tareas seleccionadas en el tablero. |
 | **Revisión diaria del tablero** | Cada día de trabajo | Tarjetas movidas entre `Pendiente`, `En Proceso`, `En Revisión / Pruebas` y `Terminado`. |
 | **Revisión del incremento** | Fin del sprint | PR integrado y demostración funcional. |
-| **Retrospectiva** | Fin del sprint | Riesgos actualizados (Sección 30.4). |
+| **Retrospectiva** | Fin del sprint | Problemas, soluciones y acciones (Sección 30.5) y riesgos actualizados (Sección 30.4), registrados en la bitácora semanal de Notion. |
 
 ### 30.3. Definición de Terminado (DoD)
 Una tarea se considera **Terminada** cuando:
@@ -1816,7 +1871,29 @@ La [matriz de la Sección 8.1](#81-matriz-de-riesgos) se actualizó al cierre de
 | **6** | Un mecánico ve vehículos que no le asignaron. | Media | Alto | Middleware `mechanic.assigned` y pruebas de visibilidad. | ✅ Mitigado |
 | **6** | Cambios no relacionados mezclados en una rama. | Media | Medio | Separación en ramas y PR por tema (Sección 29.6). | ✅ Mitigado |
 | **6** | Valores fuera de rango provocan errores de base de datos. | Media | Medio | Validación de máximos (kilometraje ≤ 2,000,000 km). | ✅ Mitigado |
-| **6** | R-06: El tiempo no alcanza para MFA, multisesiones y recuperación de contraseñas. | Alta | Alto | Diseño documentado (Sección 26) y priorización en el siguiente sprint. | ⏳ Abierto |
+| **6** | R-06: El tiempo no alcanza para MFA, multisesiones y recuperación de contraseñas. | Alta | Alto | Diseño documentado (Sección 26) y priorización en el Sprint 7, donde se implementaron los tres (SEIBI-45, 46 y 47). | ✅ Mitigado (S7) |
+| **7** | Un despliegue defectuoso deja el sistema caído. | Media | Alto | Versiones atómicas en `releases/`, verificación de `/up` y reversión automática a la versión anterior (Sección 31.7). | ✅ Mitigado |
+| **7** | Exponer secretos del servidor en el repositorio o en el *pipeline*. | Baja | Alto | `.env` compartido fuera del repositorio con permisos `640` y secretos en el *environment* de GitHub Actions. | ✅ Mitigado |
+| **7** | Pérdida de datos por falla del servidor. | Baja | Alto | Respaldo diario de la base de datos con `cron`; falta activar los respaldos del proveedor (Hetzner). | ⚠️ Controlado |
+| **7** | Costo de SMS y llamadas reales. | Media | Medio | Modo simulado por defecto (`log`) y proveedores reales solo en producción. | ⚠️ Controlado |
+| **7** | La protección de `main` exige un segundo revisor que no existe. | Alta | Medio | Autorrevisión con la plantilla y la lista de verificación de las Secciones 29.3 y 29.4; se agregará un revisor con permiso de escritura (Sección 29.5). | ⚠️ Controlado |
+| **8** | GitHub Actions bloqueado por facturación (SEIBI-58). | Media | Medio | Ejecutar la suite y `pint` localmente antes de cada PR; desplegar con los mismos scripts de `deploy/`. | ⏳ Abierto |
+| **8** | No hay monitoreo externo de disponibilidad en `/up` (DEF-22). | Media | Medio | Revisión manual de `/up` y de los registros; se planea un monitor externo gratuito. | ⏳ Abierto |
+| **8** | La refactorización (Form Requests y módulos JavaScript) cambia el comportamiento. | Media | Alto | Suite completa en verde antes y después, y pruebas nuevas del orden autorización → validación. | ✅ Mitigado |
+
+### 30.5. Retrospectiva por Sprint
+Resumen de las retrospectivas registradas en la bitácora de Notion (problemas encontrados, cómo se resolvieron y qué se cambió para el siguiente sprint):
+
+| Sprint | Problemas | Soluciones | Acción para el siguiente sprint |
+| :---: | :--- | :--- | :--- |
+| **1** | Incertidumbre sobre resultados de la API en México (R-01); Figma sin publicar. | Prueba real con SerpApi y captura manual como alternativa; Figma publicado el 20 oct. | Validar cada integración externa con una prueba real antes de diseñar sobre ella. |
+| **2** | Riesgo de que un rol entre a funciones ajenas; borrar clientes o vehículos rompía el historial. | Middleware de rol y de cuenta activa con pruebas; se eliminó el borrado. | Toda ruta nueva nace con su prueba de acceso por rol. |
+| **3** | Resultados no automotrices (R-03), cuota de SerpApi y 9 defectos. | Clasificador de relevancia, caché de 360 min, comando de uso; defectos registrados como SEIBI-11 a 19. | Registrar cada defecto como tarjeta ligada a su prueba. |
+| **4** | Falta de evidencia de avance; URL e imagen mezcladas; ediciones simultáneas (R-04). | Tarjetas ligadas a pruebas, campos separados, campo `revision` e importes en centésimas (PR #1). | Integrar a `main` mediante PR al cerrar cada sprint. |
+| **5** | Dominio sin SPF/DKIM; URL del túnel cambiante; error MySQL 1059; barra de progreso. | `MailDeliveryGuard`, actualización de `APP_URL`, índice renombrado y *build* de npm (PR #2). | Documentar la configuración local en el README. |
+| **6** | Error 1264 en kilometraje; ramas con cambios mezclados; 404 en pruebas; R-06. | Tope de 2,000,000 km, una rama por tema, estado `assignedTo()` y diseño en la Sección 26 (PR #4). | Priorizar MFA, recuperación y multisesiones. |
+| **7** | Desfase de 6 h (UTC); borradores duplicados; fotos de más de 2 MB; sesiones abiertas tras recuperar; caída del VPS; falta de `opcache`. | Sesión MySQL en UTC; reutilizar el borrador vacío; reducción de fotos en el navegador; cierre de sesiones al cambiar la contraseña; versiones atómicas con reversión. | Mejorar calidad interna y mensajes de error antes de entregar. |
+| **8** | Validaciones repetidas en controladores; mensajes en inglés; JavaScript en línea en las vistas; política de contraseñas distinta entre consola y panel. | Form Requests, traducción `lang/es`, páginas de error propias, módulos `resources/js` con `requestJson` y `Password::defaults()` único. | Activar monitor externo de `/up`, respaldos de Hetzner y reactivar GitHub Actions. |
 
 ---
 
@@ -1900,7 +1977,14 @@ cloudflared tunnel --url http://localhost:8000
 Copia la URL `https://...trycloudflare.com` que muestra el comando en `APP_URL` y ejecuta `php artisan config:clear`. La URL cambia cada vez que se reinicia el túnel.
 
 ### 31.5. Pruebas Automatizadas
-Las pruebas usan Pest y una base de datos MySQL separada (`seibi_db_test`, definida en `phpunit.xml`):
+Las pruebas usan Pest y una base de datos MySQL separada (`seibi_db_test`, definida en `phpunit.xml`). Créala una sola vez antes de la primera ejecución; las migraciones se aplican solas en cada prueba (`RefreshDatabase`):
+
+```sql
+CREATE DATABASE seibi_db_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+> [!NOTE]
+> `phpunit.xml` fija el usuario `root` y la base `seibi_db_test`; la contraseña la toma de `DB_PASSWORD` en tu `.env` (vacía en XAMPP o Laragon). Si tu MySQL usa otro usuario, exporta `DB_USERNAME` antes de ejecutar las pruebas: las variables ya definidas en el entorno tienen prioridad sobre las de `phpunit.xml`.
 
 ```bash
 php artisan test --compact               # suite completa
@@ -1932,6 +2016,7 @@ php artisan test --compact tests/Unit    # solo unitarias (sin base de datos)
 | `FlujoCompletoTest` | Caso de uso principal de punta a punta: recepción, diagnóstico, cotización, autorización del cliente en el portal, reparación y vehículo listo. |
 | `SecurityInjectionTest` | XSS guardado en el panel y en el portal, inyección SQL en buscadores, login y rutas, y CSRF. |
 | `PublicRouteKeysTest` | URLs con ULID, 404 para el número anterior y para ULID inexistentes, y búsqueda de clientes sin exponer el número. |
+| `ErrorResponsesTest` | Mensajes de validación en español, respuestas JSON 401 y 404 sin detalles internos y páginas de error propias. |
 | `SecurityAuditLogTest` | Bitácora de seguridad: contraseñas rechazadas, accesos completados y códigos rechazados, sin datos sensibles. |
 | `RoleAccessTest` | Permisos por rol y navegación. |
 | `ClienteTest` / `VehiculoTest` | Registro, búsqueda, validaciones y kilometraje máximo. |
@@ -1940,7 +2025,7 @@ php artisan test --compact tests/Unit    # solo unitarias (sin base de datos)
 | `PartSearchTest` | Buscador, normalización de ofertas y agregado a la cotización. |
 | `FallaComunTest` | Catálogo de fallas comunes. |
 
-**Estado actual:** 485 pruebas (187 unitarias y 298 de funcionalidad) y 1,655 verificaciones, todas aprobadas. El detalle de cada archivo, las convenciones y los pendientes están en [`PRUEBAS.md`](PRUEBAS.md). El manual de operación por rol está en [`MANUAL_USUARIO.md`](MANUAL_USUARIO.md).
+**Estado actual:** 496 pruebas (187 unitarias y 309 de funcionalidad) y 1,692 verificaciones, todas aprobadas. El detalle de cada archivo, las convenciones y los pendientes están en [`PRUEBAS.md`](PRUEBAS.md). El manual de operación por rol está en [`MANUAL_USUARIO.md`](MANUAL_USUARIO.md).
 
 ### 31.6. Comandos de Mantenimiento y Tareas Programadas
 | Comando | Función |
@@ -1991,7 +2076,7 @@ Después se completan en `/var/www/seibi/shared/.env` los datos de correo (Brevo
 ### 31.8. Integración y Despliegue Continuos (GitHub Actions)
 ```mermaid
 flowchart LR
-    PR[Pull Request] --> CI[CI: Pint + build + 485 pruebas en MySQL]
+    PR[Pull Request] --> CI[CI: Pint + build + 496 pruebas en MySQL]
     CI -->|aprobado y combinado| MAIN[main]
     MAIN --> TAG[Tag vX.Y.Z]
     TAG --> CI2[CI completa]
@@ -2082,7 +2167,7 @@ El estado de la Rúbrica 4 está en la [Sección 36](#36-estado-de-cumplimiento-
 | Tipo de prueba | Evidencia |
 | :--- | :--- |
 | **Unitarias** | 187 pruebas en `tests/Unit` (modelos y servicios, sin base de datos). Cobertura medida con PCOV en la CI: artefacto «reporte-de-cobertura». |
-| **Integración** | 298 pruebas en `tests/Feature` que atraviesan rutas, middleware, validación, servicios y MySQL real. |
+| **Integración** | 309 pruebas en `tests/Feature` que atraviesan rutas, middleware, validación, servicios y MySQL real. |
 | **Funcionales / E2E** | `FlujoCompletoTest` (caso de uso principal completo, tres roles y portal del cliente) y la simulación manual en navegador real, en escritorio y celular ([PRUEBAS.md §10](PRUEBAS.md#10-pruebas-de-integración-y-funcionales-e2e)). |
 | **Seguridad** | Matriz OWASP en [PRUEBAS.md §11](PRUEBAS.md#11-pruebas-de-seguridad): autenticación, MFA, recuperación, autorización, sesiones, ULID, XSS, inyección SQL, CSRF, tokens, cabeceras y bitácora. |
 
@@ -2105,7 +2190,7 @@ El estado de la Rúbrica 4 está en la [Sección 36](#36-estado-de-cumplimiento-
 | :--- | :---: | :--- |
 | Plan de pruebas | ✅ | `PRUEBAS.md` |
 | Pruebas unitarias | ✅ | 187 pruebas; reporte de cobertura en la CI |
-| Pruebas de integración | ✅ | 298 pruebas con MySQL real |
+| Pruebas de integración | ✅ | 309 pruebas con MySQL real |
 | Pruebas funcionales / E2E | ✅ | `FlujoCompletoTest` y simulación en navegador |
 | Pruebas de seguridad | ✅ | Matriz OWASP y `SecurityInjectionTest` |
 | Documentación de casos de prueba | ✅ | `CASOS_DE_PRUEBA.md` |

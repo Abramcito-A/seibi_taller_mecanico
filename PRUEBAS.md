@@ -2,7 +2,7 @@
 
 Plan de pruebas del sistema SEIBI: qué se prueba, cómo, con qué herramientas, con qué criterios se acepta una versión y dónde quedan las evidencias.
 
-**Estado actual:** 485 pruebas automatizadas y 1,655 verificaciones, todas aprobadas (187 unitarias y 298 de funcionalidad), ejecutadas en PHP 8.4 y 8.5. Documentos relacionados: [casos de prueba](CASOS_DE_PRUEBA.md), [registro de defectos](REGISTRO_DE_DEFECTOS.md) y [manual de usuario](MANUAL_USUARIO.md).
+**Estado actual:** 496 pruebas automatizadas y 1,692 verificaciones, todas aprobadas (187 unitarias y 309 de funcionalidad), ejecutadas en PHP 8.4 y 8.5. Documentos relacionados: [casos de prueba](CASOS_DE_PRUEBA.md), [registro de defectos](REGISTRO_DE_DEFECTOS.md) y [manual de usuario](MANUAL_USUARIO.md).
 
 ---
 

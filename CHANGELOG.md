@@ -15,6 +15,18 @@ Cada versión se publica con un tag `vX.Y.Z`; el tag dispara el despliegue a pro
 - Pruebas de seguridad de XSS, inyección SQL y CSRF.
 - Reporte de cobertura de pruebas (PCOV) en la CI.
 - Plan de pruebas, 34 casos de prueba documentados, registro de 27 defectos y manual de usuario actualizado.
+- Documentación de las APIs (`API.md`): endpoints JSON internos, catálogo de rutas por rol, portal del cliente e integraciones con SerpApi, Brevo y Twilio.
+- Páginas de error propias (403, 404, 419, 429, 500 y 503) con un diseño común y acciones para continuar.
+- Mensajes de validación, autenticación y paginación en español (`lang/es`, `APP_LOCALE=es`).
+- Retrospectivas por sprint, Sprints 7 y 8 y riesgos actualizados en la sección 30 del README.
+
+### Cambiado
+- La validación y la autorización de clientes, vehículos, recepciones y cotizaciones pasaron a Form Requests (`app/Http/Requests`). Una cotización ajena responde 404 y una ya enviada responde 403 antes de revisar los datos.
+- El JavaScript en línea de la recepción y de la cotización se movió a módulos (`resources/js`) que usan un cliente común (`requestJson`) con mensajes de error en español.
+- Las respuestas JSON de error (401, 403, 404, 419 y 429) usan mensajes en español y no revelan nombres de modelos.
+
+### Seguridad
+- Política única de contraseñas: mínimo 12 caracteres con mayúsculas, minúsculas, números y símbolos al crear o editar usuarios y al restablecer la contraseña (antes, 8 caracteres en el panel).
 
 ## [1.0.0] - 2026-11-30
 
