@@ -48,7 +48,7 @@ No hay defectos de severidad Alta abiertos, que es el criterio de salida del [pl
 | DEF-28 | El panel acepta contraseñas de 8 caracteres, aunque la consola exige 12 con complejidad | Media | Seguridad | Corregido | `dd0ed67` |
 | DEF-29 | Los mensajes de validación genéricos aparecen en inglés | Baja | Interfaz | Corregido | `33799be` |
 | DEF-30 | Las respuestas JSON 404 revelan el nombre interno del modelo | Baja | Seguridad | Corregido | `33799be` |
-| DEF-31 | `/up` responde 200 aunque la base de datos no responda | Media | Monitoreo | Corregido | `feature/rubrica3-calidad` |
+| DEF-31 | `/up` responde 200 aunque la base de datos no responda | Media | Monitoreo | Corregido | `61190eb` |
 
 ---
 
